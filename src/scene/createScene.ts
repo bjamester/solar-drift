@@ -1,0 +1,200 @@
+import * as THREE from 'three';
+import { MOON, PLANETS } from '../simulation/bodies';
+import type { CelestialBody } from '../simulation/bodies';
+import { AU_KM, KM_PER_UNIT } from '../simulation/constants';
+import { createPlanetTexture, createSunGlowTexture } from './textures';
+
+export type SpaceScene = {
+  scene: THREE.Scene;
+  camera: THREE.PerspectiveCamera;
+  renderer: THREE.WebGLRenderer;
+  sun: THREE.Mesh;
+  sunGlow: THREE.Sprite;
+  stars: THREE.Points;
+  bodyMeshes: Map<string, THREE.Mesh>;
+};
+
+export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#050812');
+
+  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.01, 12_000);
+  camera.rotation.order = 'YXZ';
+
+  scene.add(new THREE.AmbientLight(0x9aafd8, 0.32));
+  scene.add(new THREE.PointLight(0xfff0d7, 30_000, 0, 1.15));
+
+  const anisotropy = renderer.capabilities.getMaxAnisotropy();
+  const sun = new THREE.Mesh(
+    new THREE.SphereGeometry(0.696, 64, 48),
+    new THREE.MeshBasicMaterial({
+      map: createPlanetTexture('sun', '#ffad43', anisotropy),
+      color: '#fff1cf',
+    }),
+  );
+  scene.add(sun);
+
+  const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: createSunGlowTexture(),
+    color: '#ffac50',
+    transparent: true,
+    opacity: 0.68,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  }));
+  sunGlow.scale.set(42, 42, 1);
+  scene.add(sunGlow);
+
+  const stars = createStarField();
+  scene.add(stars);
+  scene.add(createAsteroidBelt());
+
+  const bodyMeshes = new Map<string, THREE.Mesh>();
+  for (const body of PLANETS) {
+    const orbitRadius = body.orbitAU * AU_KM / KM_PER_UNIT;
+    scene.add(createOrbitLine(orbitRadius, body.color));
+    const mesh = createBodyMesh(body, anisotropy);
+    bodyMeshes.set(body.id, mesh);
+    scene.add(mesh);
+  }
+
+  const moon = createBodyMesh(MOON, anisotropy);
+  bodyMeshes.set(MOON.id, moon);
+  scene.add(moon);
+
+  return { scene, camera, renderer, sun, sunGlow, stars, bodyMeshes };
+}
+
+export function syncBodyMeshes(space: SpaceScene, positions: Map<string, THREE.Vector3>): void {
+  for (const [id, mesh] of space.bodyMeshes) {
+    const position = positions.get(id);
+    if (position) mesh.position.copy(position).divideScalar(KM_PER_UNIT);
+  }
+}
+
+export function resizeSpaceScene(space: SpaceScene): void {
+  space.camera.aspect = window.innerWidth / window.innerHeight;
+  space.camera.updateProjectionMatrix();
+  space.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  space.renderer.setSize(window.innerWidth, window.innerHeight);
+}
+
+function createBodyMesh(body: CelestialBody, anisotropy: number): THREE.Mesh {
+  const visualScale = body.visualScale ?? 3;
+  const minimumRadius = body.kind === 'moon' ? 0.0045 : 0.0085;
+  const radius = Math.max(body.radiusKm * visualScale / KM_PER_UNIT, minimumRadius);
+  const material = new THREE.MeshStandardMaterial({
+    map: createPlanetTexture(body.texture, body.color, anisotropy),
+    color: '#ffffff',
+    roughness: body.kind === 'gas' ? 0.78 : 0.92,
+    metalness: 0.02,
+  });
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 36), material);
+  mesh.name = body.name;
+
+  if (body.ring) {
+    const inner = radius * (body.id === 'saturn' ? 1.35 : 1.55);
+    const outer = radius * (body.id === 'saturn' ? 2.55 : 1.95);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(inner, outer, 96),
+      new THREE.MeshBasicMaterial({
+        color: body.id === 'saturn' ? '#d5bd91' : '#89aab0',
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: body.id === 'saturn' ? 0.72 : 0.24,
+        depthWrite: false,
+      }),
+    );
+    ring.rotation.x = Math.PI / 2;
+    ring.rotation.z = body.id === 'uranus' ? 0.32 : 0.055;
+    mesh.add(ring);
+  }
+
+  if (body.atmosphere) {
+    mesh.add(new THREE.Mesh(
+      new THREE.SphereGeometry(radius * 1.09, 40, 32),
+      new THREE.MeshBasicMaterial({
+        color: body.id === 'earth' ? '#51a9ff' : '#ddb987',
+        transparent: true,
+        opacity: body.id === 'earth' ? 0.075 : 0.045,
+        side: THREE.BackSide,
+        depthWrite: false,
+      }),
+    ));
+  }
+
+  return mesh;
+}
+
+function createOrbitLine(radius: number, color: string): THREE.LineLoop {
+  const points: THREE.Vector3[] = [];
+  for (let i = 0; i <= 360; i += 1) {
+    const angle = (i / 360) * Math.PI * 2;
+    points.push(new THREE.Vector3(Math.cos(angle) * radius, 0, Math.sin(angle) * radius));
+  }
+  const geometry = new THREE.BufferGeometry().setFromPoints(points);
+  const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.18 });
+  return new THREE.LineLoop(geometry, material);
+}
+
+function createStarField(): THREE.Points {
+  const count = 5600;
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) {
+    const radius = 1500 + Math.random() * 6500;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+    positions[i * 3 + 1] = radius * Math.cos(phi);
+    positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+    const tint = Math.random();
+    colors[i * 3] = tint < 0.16 ? 0.58 : 0.76 + Math.random() * 0.24;
+    colors[i * 3 + 1] = tint < 0.16 ? 0.72 : 0.82 + Math.random() * 0.18;
+    colors[i * 3 + 2] = tint > 0.82 ? 1 : 0.92 + Math.random() * 0.08;
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return new THREE.Points(geometry, new THREE.PointsMaterial({
+    size: 2.1,
+    sizeAttenuation: false,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.82,
+  }));
+}
+
+function createAsteroidBelt(): THREE.Points {
+  const count = 2600;
+  const geometry = new THREE.BufferGeometry();
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  for (let i = 0; i < count; i += 1) {
+    const angle = Math.random() * Math.PI * 2;
+    const radius = (2.05 + Math.random() * 1.25) * AU_KM / KM_PER_UNIT;
+    positions[i * 3] = Math.cos(angle) * radius;
+    positions[i * 3 + 1] = (Math.random() - 0.5) * 0.85;
+    positions[i * 3 + 2] = Math.sin(angle) * radius;
+    const shade = 0.38 + Math.random() * 0.38;
+    colors[i * 3] = shade;
+    colors[i * 3 + 1] = shade * 0.91;
+    colors[i * 3 + 2] = shade * 0.79;
+  }
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return new THREE.Points(geometry, new THREE.PointsMaterial({
+    size: 1.3,
+    sizeAttenuation: false,
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.62,
+  }));
+}

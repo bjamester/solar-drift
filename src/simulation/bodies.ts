@@ -1,0 +1,46 @@
+export type CelestialBody = {
+  id: string;
+  name: string;
+  radiusKm: number;
+  mu: number;
+  orbitAU: number;
+  periodDays: number;
+  phase: number;
+  color: string;
+  texture: string;
+  kind: 'rocky' | 'earth' | 'gas' | 'ice' | 'moon';
+  visualScale?: number;
+  ring?: boolean;
+  atmosphere?: boolean;
+};
+
+export const PLANETS: CelestialBody[] = [
+  { id: 'mercury', name: 'Merkúr', radiusKm: 2439.7, mu: 2.2032e4, orbitAU: 0.387, periodDays: 87.97, phase: 0.8, color: '#b3a79b', texture: 'mercury', kind: 'rocky' },
+  { id: 'venus', name: 'Vénusz', radiusKm: 6051.8, mu: 3.2486e5, orbitAU: 0.723, periodDays: 224.7, phase: 2.1, color: '#e8b56b', texture: 'venus', kind: 'rocky', atmosphere: true },
+  { id: 'earth', name: 'Föld', radiusKm: 6371, mu: 3.986e5, orbitAU: 1, periodDays: 365.256, phase: 0, color: '#4c91c9', texture: 'earth', kind: 'earth', atmosphere: true },
+  { id: 'mars', name: 'Mars', radiusKm: 3389.5, mu: 4.2828e4, orbitAU: 1.524, periodDays: 686.98, phase: 1.45, color: '#d46b46', texture: 'mars', kind: 'rocky' },
+  { id: 'jupiter', name: 'Jupiter', radiusKm: 69911, mu: 1.2669e8, orbitAU: 5.203, periodDays: 4332.6, phase: 2.9, color: '#d8ae83', texture: 'jupiter', kind: 'gas', visualScale: 1.25 },
+  { id: 'saturn', name: 'Szaturnusz', radiusKm: 58232, mu: 3.7931e7, orbitAU: 9.537, periodDays: 10759, phase: 4.4, color: '#dfc99a', texture: 'saturn', kind: 'gas', visualScale: 1.25, ring: true },
+  { id: 'uranus', name: 'Uránusz', radiusKm: 25362, mu: 5.7939e6, orbitAU: 19.191, periodDays: 30687, phase: 5.5, color: '#91d7dc', texture: 'uranus', kind: 'ice', ring: true },
+  { id: 'neptune', name: 'Neptunusz', radiusKm: 24622, mu: 6.8365e6, orbitAU: 30.07, periodDays: 60190, phase: 3.7, color: '#4778dc', texture: 'neptune', kind: 'ice' },
+];
+
+export const MOON: CelestialBody = {
+  id: 'moon',
+  name: 'Hold',
+  radiusKm: 1737.4,
+  mu: 4.9049e3,
+  orbitAU: 1,
+  periodDays: 27.322,
+  phase: 0.7,
+  color: '#aeb4c2',
+  texture: 'moon',
+  kind: 'moon',
+};
+
+export const ALL_BODIES = [...PLANETS, MOON];
+
+export const TARGET_OBJECTS = [
+  { id: 'sun', name: 'Nap', distanceFromSunAU: 0 },
+  ...ALL_BODIES.map(({ id, name, orbitAU }) => ({ id, name, distanceFromSunAU: orbitAU })),
+].sort((a, b) => a.distanceFromSunAU - b.distanceFromSunAU);

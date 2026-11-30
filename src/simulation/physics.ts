@@ -1,0 +1,271 @@
+import * as THREE from 'three';
+import { ALL_BODIES, MOON, PLANETS, TARGET_OBJECTS } from './bodies';
+import type { CelestialBody } from './bodies';
+import {
+  AU_KM,
+  G_KM,
+  MAX_JUMP_DURATION_MS,
+  MIN_JUMP_DURATION_MS,
+  SUN_MU,
+  TIME_STEPS,
+} from './constants';
+
+export type FlightInput = {
+  thrustDirection: THREE.Vector3;
+  boost: boolean;
+  brake: boolean;
+};
+
+export type SimulationState = {
+  shipPosition: THREE.Vector3;
+  shipVelocity: THREE.Vector3;
+  bodyPositions: Map<string, THREE.Vector3>;
+  elapsedSeconds: number;
+  timeScaleIndex: number;
+  paused: boolean;
+  thrusting: boolean;
+};
+
+export type Telemetry = {
+  speedKmPerSecond: number;
+  nearestBodyName: string;
+  nearestDistanceKm: number;
+  distanceAU: number;
+  elapsedSeconds: number;
+  thrusting: boolean;
+  target: TargetTelemetry | null;
+};
+
+export type TargetTelemetry = {
+  id: string;
+  name: string;
+  distanceKm: number;
+  direction: THREE.Vector3;
+};
+
+export type JumpDestination = {
+  shipPosition: THREE.Vector3;
+  shipVelocity: THREE.Vector3;
+  targetPosition: THREE.Vector3;
+  distanceKm: number;
+};
+
+export function createSimulation(): SimulationState {
+  const state: SimulationState = {
+    shipPosition: new THREE.Vector3(),
+    shipVelocity: new THREE.Vector3(),
+    bodyPositions: new Map(),
+    elapsedSeconds: 0,
+    timeScaleIndex: 1,
+    paused: false,
+    thrusting: false,
+  };
+  updateCelestialPositions(state, 0);
+  const earthPosition = state.bodyPositions.get('earth')!;
+  state.shipPosition.copy(earthPosition).add(new THREE.Vector3(0, 70_711, 70_711));
+  state.shipVelocity.set(0, 0, Math.sqrt(SUN_MU / AU_KM));
+  return state;
+}
+
+export function advanceSimulation(
+  state: SimulationState,
+  deltaSeconds: number,
+  input: FlightInput,
+): void {
+  if (state.paused) {
+    state.thrusting = false;
+    return;
+  }
+
+  const simulationDelta = deltaSeconds * TIME_STEPS[state.timeScaleIndex];
+  if (simulationDelta <= 0) return;
+
+  const steps = Math.max(1, Math.ceil(simulationDelta / 120));
+  const step = simulationDelta / steps;
+  state.thrusting = input.thrustDirection.lengthSq() > 0 || input.brake;
+
+  for (let i = 0; i < steps; i += 1) {
+    updateCelestialPositions(state, state.elapsedSeconds + i * step);
+    const acceleration = calculateGravity(state.shipPosition, state.bodyPositions);
+    if (input.thrustDirection.lengthSq() > 0) {
+      acceleration.addScaledVector(input.thrustDirection, 0.018 * (input.boost ? 4 : 1));
+    }
+    if (input.brake && state.shipVelocity.lengthSq() > 0) {
+      acceleration.addScaledVector(state.shipVelocity.clone().normalize(), -0.035);
+    }
+
+    state.shipVelocity.addScaledVector(acceleration, step);
+    if (state.shipVelocity.length() > 120) state.shipVelocity.setLength(120);
+    state.shipPosition.addScaledVector(state.shipVelocity, step);
+    resolveCollisions(state);
+  }
+
+  state.elapsedSeconds += simulationDelta;
+}
+
+export function getTelemetry(state: SimulationState, targetId: string | null = null): Telemetry {
+  let nearestBody: CelestialBody = PLANETS[0];
+  let nearestDistanceKm = Number.POSITIVE_INFINITY;
+  for (const body of ALL_BODIES) {
+    const position = state.bodyPositions.get(body.id);
+    if (!position) continue;
+    const distance = state.shipPosition.distanceTo(position);
+    if (distance < nearestDistanceKm) {
+      nearestDistanceKm = distance;
+      nearestBody = body;
+    }
+  }
+
+  return {
+    speedKmPerSecond: state.shipVelocity.length(),
+    nearestBodyName: nearestBody.name,
+    nearestDistanceKm,
+    distanceAU: state.shipPosition.length() / AU_KM,
+    elapsedSeconds: state.elapsedSeconds,
+    thrusting: state.thrusting,
+    target: getTargetTelemetry(state, targetId),
+  };
+}
+
+export function getTargetTelemetry(
+  state: SimulationState,
+  targetId: string | null,
+): TargetTelemetry | null {
+  if (!targetId) return null;
+  const target = TARGET_OBJECTS.find((item) => item.id === targetId);
+  const targetPosition = targetId === 'sun'
+    ? new THREE.Vector3()
+    : state.bodyPositions.get(targetId);
+  if (!target || !targetPosition) return null;
+
+  const direction = targetPosition.clone().sub(state.shipPosition);
+  return {
+    id: target.id,
+    name: target.name,
+    distanceKm: direction.length(),
+    direction,
+  };
+}
+
+export function getJumpDestination(state: SimulationState, targetId: string): JumpDestination | null {
+  const target = TARGET_OBJECTS.find((item) => item.id === targetId);
+  if (!target) return null;
+
+  updateCelestialPositions(state, state.elapsedSeconds);
+  const targetBody = ALL_BODIES.find((body) => body.id === targetId);
+  const targetPosition = targetId === 'sun'
+    ? new THREE.Vector3()
+    : state.bodyPositions.get(targetId);
+  if (!targetPosition || (targetId !== 'sun' && !targetBody)) return null;
+  const distanceKm = state.shipPosition.distanceTo(targetPosition);
+
+  const radialDirection = state.shipPosition.clone().sub(targetPosition);
+  if (radialDirection.lengthSq() < 1e-12) radialDirection.set(1, 0, 0);
+  else radialDirection.normalize();
+
+  const approachDistance = targetBody
+    ? Math.max(targetBody.radiusKm * 5, 25_000)
+    : 10_000_000;
+  const shipPosition = targetPosition.clone().addScaledVector(radialDirection, approachDistance);
+
+  const orbitNormal = Math.abs(radialDirection.y) > 0.95
+    ? new THREE.Vector3(1, 0, 0)
+    : new THREE.Vector3(0, 1, 0);
+  const tangent = new THREE.Vector3().crossVectors(orbitNormal, radialDirection).normalize();
+  const gravitationalParameter = targetBody?.mu ?? SUN_MU;
+  const localOrbitSpeed = Math.min(Math.sqrt(gravitationalParameter / approachDistance), 100);
+  const targetVelocity = targetBody ? getOrbitalVelocity(targetBody, state.elapsedSeconds) : new THREE.Vector3();
+  const shipVelocity = targetVelocity.addScaledVector(tangent, localOrbitSpeed);
+
+  return {
+    shipPosition,
+    shipVelocity,
+    targetPosition: targetPosition.clone(),
+    distanceKm,
+  };
+}
+
+export function getJumpDurationMs(distanceKm: number): number {
+  const cappedDistanceAU = Math.min(distanceKm / AU_KM, 30);
+  const distanceProgress = Math.log1p(cappedDistanceAU) / Math.log1p(30);
+  return MIN_JUMP_DURATION_MS
+    + distanceProgress * (MAX_JUMP_DURATION_MS - MIN_JUMP_DURATION_MS);
+}
+
+function updateCelestialPositions(state: SimulationState, time: number): void {
+  for (const body of PLANETS) {
+    state.bodyPositions.set(body.id, positionForOrbit(body, time));
+  }
+
+  const earthPosition = state.bodyPositions.get('earth')!;
+  const moonAngle = MOON.phase + ((Math.PI * 2) / (MOON.periodDays * 86_400)) * time;
+  state.bodyPositions.set(
+    MOON.id,
+    earthPosition.clone().add(new THREE.Vector3(
+      Math.cos(moonAngle) * 384_400,
+      Math.sin(moonAngle * 0.44) * 18_000,
+      Math.sin(moonAngle) * 384_400,
+    )),
+  );
+}
+
+function positionForOrbit(body: CelestialBody, time: number): THREE.Vector3 {
+  const distance = body.orbitAU * AU_KM;
+  const angularSpeed = (Math.PI * 2) / (body.periodDays * 86_400);
+  const angle = body.phase + angularSpeed * time;
+  return new THREE.Vector3(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
+}
+
+function getOrbitalVelocity(body: CelestialBody, time: number): THREE.Vector3 {
+  if (body.id === MOON.id) {
+    const earth = PLANETS.find((planet) => planet.id === 'earth')!;
+    const earthVelocity = getOrbitalVelocity(earth, time);
+    const angularSpeed = (Math.PI * 2) / (MOON.periodDays * 86_400);
+    const angle = MOON.phase + angularSpeed * time;
+    return earthVelocity.add(new THREE.Vector3(
+      -Math.sin(angle) * angularSpeed * 384_400,
+      Math.cos(angle * 0.44) * angularSpeed * 0.44 * 18_000,
+      Math.cos(angle) * angularSpeed * 384_400,
+    ));
+  }
+
+  const angularSpeed = (Math.PI * 2) / (body.periodDays * 86_400);
+  const angle = body.phase + angularSpeed * time;
+  const speed = Math.sqrt(SUN_MU / (body.orbitAU * AU_KM));
+  return new THREE.Vector3(-Math.sin(angle) * speed, 0, Math.cos(angle) * speed);
+}
+
+function calculateGravity(
+  position: THREE.Vector3,
+  bodyPositions: Map<string, THREE.Vector3>,
+): THREE.Vector3 {
+  const acceleration = new THREE.Vector3();
+  const sunDistance = Math.max(position.length(), 100_000);
+  acceleration.addScaledVector(position, -SUN_MU / sunDistance ** 3);
+
+  for (const body of ALL_BODIES) {
+    const bodyPosition = bodyPositions.get(body.id);
+    if (!bodyPosition) continue;
+    const delta = bodyPosition.clone().sub(position);
+    const distance = Math.max(delta.length(), body.radiusKm + 100);
+    acceleration.addScaledVector(delta, (G_KM * body.mu) / distance ** 3);
+  }
+  return acceleration;
+}
+
+function resolveCollisions(state: SimulationState): void {
+  for (const body of ALL_BODIES) {
+    const bodyPosition = state.bodyPositions.get(body.id);
+    if (!bodyPosition) continue;
+    const offset = state.shipPosition.clone().sub(bodyPosition);
+    const minimumDistance = body.radiusKm + 5;
+    if (offset.lengthSq() >= minimumDistance ** 2) continue;
+
+    offset.setLength(minimumDistance);
+    state.shipPosition.copy(bodyPosition).add(offset);
+    const inwardSpeed = state.shipVelocity.dot(offset);
+    if (inwardSpeed < 0) {
+      state.shipVelocity.addScaledVector(offset, -inwardSpeed / minimumDistance ** 2);
+    }
+  }
+}

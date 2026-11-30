@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="hu">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Fedezd fel a Naprendszert egy gravitációval működő, 3D-s űrszimulátorban."
+    />
+    <meta name="theme-color" content="#050812" />
+    <title>Solar Drift — Naprendszer-szimulátor</title>
+  </head>
+  <body>
+    <div id="app">
+      <main id="space" aria-label="Interaktív 3D Naprendszer">
+        <div class="topbar">
+          <a class="brand" href="#" aria-label="Solar Drift kezdőlap">
+            <span class="brand-mark"><span></span></span>
+            <span class="brand-copy">
+              <strong>SOLAR<span>DRIFT</span></strong>
+              <small>NAPRENDSZER-SZIMULÁTOR</small>
+            </span>
+          </a>
+          <div class="flight-status">
+            <span class="status-dot"></span>
+            <span id="flight-state">FELFEDEZŐ MÓD</span>
+          </div>
+          <button class="icon-button help-toggle" id="help-toggle" type="button" aria-label="Súgó megnyitása" title="Súgó (?)">
+            <span>?</span>
+            <span class="button-label">Súgó</span>
+          </button>
+        </div>
+
+        <div class="viewfinder" id="viewfinder" aria-hidden="true">
+          <span class="viewfinder-corner corner-tl"></span>
+          <span class="viewfinder-corner corner-tr"></span>
+          <span class="viewfinder-corner corner-bl"></span>
+          <span class="viewfinder-corner corner-br"></span>
+          <span class="reticle"><i></i><i></i><i></i><i></i></span>
+          <span class="reticle-dot"></span>
+        </div>
+
+        <div class="jump-overlay hidden" id="jump-overlay" aria-live="polite">
+          <div class="jump-card">
+            <span class="jump-eyebrow">NAVIGÁCIÓS UGRÁS</span>
+            <strong id="jump-target-name"></strong>
+            <div class="jump-progress-row">
+              <span>ÚTVONAL KÖVETÉSE</span>
+              <span id="jump-progress-label">0%</span>
+            </div>
+            <div class="jump-progress-track"><span id="jump-progress"></span></div>
+            <small id="jump-duration-label">ÉRKEZÉS 5.0 MÁSODPERC ALATT · A SZIMULÁCIÓ SZÜNETEL</small>
+          </div>
+        </div>
+
+        <div class="target-guide hidden" id="target-guide" aria-live="off">
+          <span class="target-guide-ring"></span>
+          <span class="target-guide-arrow" id="target-guide-arrow" aria-hidden="true">›››</span>
+          <span class="target-guide-label">
+            <small>CÉLPONT</small>
+            <strong id="target-guide-name"></strong>
+            <span id="target-guide-distance"></span>
+          </span>
+        </div>
+
+        <div class="scene-hint" id="scene-hint">
+          <span class="mouse-icon"><i></i></span>
+          <span id="scene-hint-text">KATTINTS A VEZETÉSHEZ</span>
+        </div>
+
+        <section class="telemetry panel" aria-label="Repülési adatok">
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">01 / TELEMETRIA</span>
+              <h1>Repülési adatok</h1>
+            </div>
+            <span class="live-indicator"><i></i> ÉLŐ</span>
+          </div>
+          <div class="target-picker">
+            <div class="target-picker-label">
+              <label class="metric-label" for="target-select">CÉLPONT KIVÁLASZTÁSA</label>
+              <span id="target-distance" class="target-distance">NINCS CÉL</span>
+            </div>
+            <div class="target-picker-controls">
+              <div class="target-select-wrap">
+                <select id="target-select" aria-label="Célobjektum kiválasztása">
+                  <option value="">Válassz célpontot…</option>
+                </select>
+                <button id="target-clear" type="button" aria-label="Célobjektum törlése" title="Cél törlése">×</button>
+              </div>
+              <button id="target-jump" class="target-jump" type="button" title="Ugrás a kiválasztott égitest közelébe" disabled>Jump</button>
+            </div>
+          </div>
+          <div class="speed-readout">
+            <span class="metric-label">SEBESSÉG</span>
+            <div class="metric-value"><strong id="speed-value">29.8</strong><span>km/s</span></div>
+            <div class="speed-track"><span id="speed-bar"></span></div>
+          </div>
+          <div class="telemetry-grid">
+            <div class="mini-metric">
+              <span class="metric-label">LEGKÖZELEBBI ÉGITEST</span>
+              <strong id="nearest-name">Föld</strong>
+            </div>
+            <div class="mini-metric">
+              <span class="metric-label">TÁVOLSÁG</span>
+              <strong id="nearest-distance">100 000 <small>km</small></strong>
+            </div>
+            <div class="mini-metric">
+              <span class="metric-label">HAJTÓMŰ</span>
+              <strong id="thrust-state" class="muted-value">KÉSZENLÉT</strong>
+            </div>
+            <div class="mini-metric">
+              <span class="metric-label">SZIMULÁCIÓS IDŐ</span>
+              <strong id="elapsed-time">00:00:00</strong>
+            </div>
+          </div>
+          <div class="coordinate-line">
+            <span class="coordinate-icon">⌖</span>
+            <span id="coordinates">1.00 AU &nbsp;·&nbsp; Ekliptika</span>
+          </div>
+        </section>
+
+        <section class="time-panel panel" aria-label="Idővezérlés">
+          <div class="time-heading">
+            <div>
+              <span class="eyebrow">02 / IDŐVEZÉRLÉS</span>
+              <h2>Szimulációs idő</h2>
+            </div>
+            <button id="pause-toggle" class="pause-button" type="button" aria-label="Szimuláció szüneteltetése" title="Szünet / folytatás">
+              <span class="pause-icon"></span>
+            </button>
+          </div>
+          <div class="time-value-row">
+            <span class="time-label">IDŐSEBESSÉG</span>
+            <strong id="time-speed-label">1×</strong>
+          </div>
+          <input id="time-speed" class="time-slider" type="range" min="0" max="4" step="1" value="1" aria-label="Idősebesség" />
+          <div class="slider-labels"><span>0.1×</span><span>1×</span><span>10×</span><span>100×</span><span>1000×</span></div>
+          <div class="time-shortcuts">
+            <button type="button" data-speed="0">0.1×</button>
+            <button type="button" data-speed="1" class="selected">1×</button>
+            <button type="button" data-speed="2">10×</button>
+            <button type="button" data-speed="3">100×</button>
+            <button type="button" data-speed="4">1000×</button>
+          </div>
+        </section>
+
+        <div class="bottom-bar">
+          <div class="bottom-left">
+            <span class="system-status"><i></i> GRAVITÁCIÓS MODELL AKTÍV</span>
+            <span class="bottom-divider"></span>
+            <span id="sim-date">NAP 001</span>
+          </div>
+          <div class="key-hints" aria-label="Billentyűparancsok">
+            <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> HAJTÁS</span>
+            <span><kbd>SHIFT</kbd> GYORSÍTÁS</span>
+            <span><kbd>ESC</kbd> EGÉR KI</span>
+          </div>
+        </div>
+
+        <aside class="help-panel panel hidden" id="help-panel" aria-label="Használati útmutató">
+          <div class="panel-heading help-heading">
+            <div>
+              <span class="eyebrow">GYORS ÚTMUTATÓ</span>
+              <h2>Vedd át az irányítást</h2>
+            </div>
+            <button class="close-button" id="help-close" type="button" aria-label="Súgó bezárása">×</button>
+          </div>
+          <p class="help-intro">Fedezd fel a Naprendszert egy tehetetlenséggel és gravitációval működő űrhajó fedélzetéről.</p>
+          <div class="help-section">
+            <span class="help-section-title">REPÜLÉS</span>
+            <div class="key-row"><span>Előre / hátra</span><span><kbd>W</kbd><kbd>S</kbd></span></div>
+            <div class="key-row"><span>Oldalazás</span><span><kbd>A</kbd><kbd>D</kbd></span></div>
+            <div class="key-row"><span>Fel / le</span><span><kbd>SPACE</kbd><kbd>CTRL</kbd></span></div>
+            <div class="key-row"><span>Hajtómű-fékezés</span><span><kbd>X</kbd></span></div>
+            <div class="key-row"><span>Gyorsított hajtás</span><span><kbd>SHIFT</kbd></span></div>
+          </div>
+          <div class="help-section">
+            <span class="help-section-title">NÉZET ÉS IDŐ</span>
+            <div class="key-row"><span>Egérrel nézz körül (húzás / pointer lock)</span><span><kbd>EGÉR</kbd></span></div>
+            <div class="key-row"><span>Egérkurzor visszaengedése</span><span><kbd>ESC</kbd></span></div>
+            <div class="key-row"><span>Szimuláció szünet / folytatás</span><span><kbd>P</kbd></span></div>
+            <div class="key-row"><span>Súgó ki / be</span><span><kbd>?</kbd></span></div>
+          </div>
+          <p class="help-note"><span>⌕</span> A célmezőben keress ki egy égitestet; a képernyőn megjelenő nyíl és távolságjelzés követi a kiválasztott célt. A Jump gomb a közelébe visz.</p>
+          <p class="help-note"><span>✦</span> A hajó a hajtómű kikapcsolása után is sodródik. A bolygók gravitációja folyamatosan hat rá. Az időgyorsítás a bolygók keringését is felgyorsítja.</p>
+        </aside>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
