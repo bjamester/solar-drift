@@ -39,6 +39,10 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
       color: '#fff1cf',
     }),
   );
+  loadPlanetTexture('sun', anisotropy, (texture) => {
+    (sun.material as THREE.MeshBasicMaterial).map = texture;
+    (sun.material as THREE.MeshBasicMaterial).needsUpdate = true;
+  });
   scene.add(sun);
 
   const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -96,13 +100,11 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): THREE.Mesh {
     roughness: body.kind === 'gas' ? 0.78 : 0.92,
     metalness: 0.02,
   });
-  if (body.kind !== 'moon') {
-    loadPlanetTexture(body.texture, anisotropy, (texture) => {
-      material.map?.dispose();
-      material.map = texture;
-      material.needsUpdate = true;
-    });
-  }
+  loadPlanetTexture(body.texture, anisotropy, (texture) => {
+    material.map?.dispose();
+    material.map = texture;
+    material.needsUpdate = true;
+  });
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 36), material);
   mesh.name = body.name;
 
