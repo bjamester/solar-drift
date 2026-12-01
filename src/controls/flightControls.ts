@@ -4,6 +4,7 @@ import type { FlightInput } from '../simulation/physics';
 type FlightControlCallbacks = {
   onPointerLockChange: (locked: boolean) => void;
   onPointerLockUnavailable: () => void;
+  onThrustKeyDown: () => void;
 };
 
 export type FlightControls = {
@@ -61,6 +62,9 @@ export function createFlightControls(
   const onKeyDown = (event: KeyboardEvent): void => {
     if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
       event.preventDefault();
+    }
+    if (!event.repeat && ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'Space', 'ControlLeft', 'ControlRight', 'KeyX'].includes(event.code)) {
+      callbacks.onThrustKeyDown();
     }
     keys.add(event.code);
     if (event.code === 'Escape') keys.clear();

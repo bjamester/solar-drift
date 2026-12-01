@@ -6,8 +6,10 @@ import type { TargetTelemetry, Telemetry } from '../simulation/physics';
 type DashboardCallbacks = {
   onTimeScaleChange: (index: number) => void;
   onPauseToggle: () => void;
+  onSoundToggle: () => void;
+  onViewToggle: () => void;
   onTargetChange: (targetId: string | null) => void;
-  onJump: (targetId: string) => void;
+  onJump: (targetId: string, fast: boolean) => void;
 };
 
 export type Dashboard = {
@@ -16,6 +18,8 @@ export type Dashboard = {
   setTimeScale: (index: number) => void;
   setPaused: (paused: boolean) => void;
   setPointerLocked: (locked: boolean) => void;
+  setExternalView: (external: boolean) => void;
+  setSoundEnabled: (enabled: boolean) => void;
   setJumping: (jumping: boolean, targetName?: string, durationMs?: number) => void;
   updateJumpProgress: (progress: number) => void;
   showDragFallback: () => void;
@@ -35,6 +39,10 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
   const pauseButton = document.querySelector<HTMLButtonElement>('#pause-toggle')!;
   const helpPanel = document.querySelector<HTMLElement>('#help-panel')!;
   const helpToggle = document.querySelector<HTMLButtonElement>('#help-toggle')!;
+  const soundToggle = document.querySelector<HTMLButtonElement>('#sound-toggle')!;
+  const soundLabel = document.querySelector<HTMLElement>('#sound-label')!;
+  const viewToggle = document.querySelector<HTMLButtonElement>('#view-toggle')!;
+  const viewLabel = document.querySelector<HTMLElement>('#view-label')!;
   const sceneHint = document.querySelector<HTMLElement>('#scene-hint')!;
   const sceneHintText = document.querySelector<HTMLElement>('#scene-hint-text')!;
   const flightState = document.querySelector<HTMLElement>('#flight-state')!;
@@ -100,14 +108,29 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
     callbacks.onTargetChange(null);
     targetSelect.focus();
   };
-  const onTargetJump = (): void => {
-    if (selectedTargetId) callbacks.onJump(selectedTargetId);
+  const onTargetJump = (event: MouseEvent): void => {
+    if (selectedTargetId) callbacks.onJump(selectedTargetId, event.shiftKey);
   };
   const onPauseClick = (): void => callbacks.onPauseToggle();
-  const onHelpKeyDown = (event: KeyboardEvent): void => {
+  const onKeyDown = (event: KeyboardEvent): void => {
     if (event.target instanceof HTMLSelectElement) return;
     if (event.key === '?' || (event.code === 'Slash' && event.shiftKey)) toggleHelp();
     if (event.code === 'KeyP' && !jumping) callbacks.onPauseToggle();
+    if (
+      event.code === 'KeyV' && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey
+      && !(event.target instanceof HTMLInputElement)
+      && !(event.target instanceof HTMLTextAreaElement)
+      && !(event.target instanceof HTMLElement && event.target.isContentEditable)
+    ) callbacks.onViewToggle();
+    if (
+      !jumping && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey
+      && !(event.target instanceof HTMLInputElement)
+      && !(event.target instanceof HTMLTextAreaElement)
+      && !(event.target instanceof HTMLElement && event.target.isContentEditable)
+      && /^[1-5]$/.test(event.key)
+    ) {
+      callbacks.onTimeScaleChange(Number(event.key) - 1);
+    }
   };
 
   for (const target of TARGET_OBJECTS) {
@@ -125,9 +148,11 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
   targetClear.addEventListener('click', onTargetClear);
   targetJump.addEventListener('click', onTargetJump);
   pauseButton.addEventListener('click', onPauseClick);
+  viewToggle.addEventListener('click', callbacks.onViewToggle);
+  soundToggle.addEventListener('click', callbacks.onSoundToggle);
   helpToggle.addEventListener('click', toggleHelp);
   document.querySelector('#help-close')!.addEventListener('click', toggleHelp);
-  document.addEventListener('keydown', onHelpKeyDown);
+  document.addEventListener('keydown', onKeyDown);
 
   setTimeScale(timeScaleIndex);
 
@@ -214,6 +239,17 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
       pointerLocked = value;
       sceneHint.classList.toggle('hidden', pointerLocked);
       setFlightState();
+    },
+    setExternalView: (external) => {
+      viewLabel.textContent = external ? 'Külső nézet' : 'Belső nézet';
+      viewToggle.setAttribute('aria-pressed', String(external));
+      viewToggle.setAttribute('aria-label', `Nézet váltása: jelenleg ${external ? 'külső' : 'belső'} nézet`);
+    },
+    setSoundEnabled: (enabled) => {
+      soundLabel.textContent = enabled ? 'Hang' : 'Néma';
+      soundToggle.setAttribute('aria-pressed', String(enabled));
+      soundToggle.setAttribute('aria-label', enabled ? 'Hangok némítása' : 'Hangok bekapcsolása');
+      soundToggle.title = enabled ? 'Hangok némítása' : 'Hangok bekapcsolása';
     },
     setJumping: (value, targetName, durationMs) => {
       jumping = value;

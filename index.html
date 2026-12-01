@@ -9,10 +9,60 @@
     />
     <meta name="theme-color" content="#050812" />
     <title>Solar Drift — Naprendszer-szimulátor</title>
+    <style>
+      body { margin: 0; background: #050812; }
+      .startup-screen {
+        position: fixed; z-index: 10000; inset: 0; display: grid; place-items: center;
+        color: #e8f4fa; font-family: system-ui, sans-serif; text-align: center;
+        background:
+          radial-gradient(1px 1px at 16% 22%, #b8d7e8 98%, transparent),
+          radial-gradient(1px 1px at 78% 18%, #d2e8ff 98%, transparent),
+          radial-gradient(1px 1px at 27% 76%, #a9d8e6 98%, transparent),
+          radial-gradient(2px 2px at 82% 72%, #84b5d3 98%, transparent),
+          radial-gradient(ellipse at 50% 46%, #12253d 0%, #080f20 42%, #050812 78%);
+      }
+      .startup-content { padding: 24px; }
+      .startup-orbit {
+        display: grid; width: 126px; height: 126px; margin: 0 auto; place-items: center;
+        border: 1px solid rgba(106, 227, 209, .35); border-radius: 50%;
+      }
+      .startup-planet {
+        width: 57px; height: 57px; border-radius: 50%;
+        background: radial-gradient(circle at 30% 25%, #b9f1e7, #42959e 32%, #163449 68%, #09121e);
+        box-shadow: 0 0 36px rgba(106, 227, 209, .2), inset -8px -8px 18px rgba(2, 8, 20, .55);
+      }
+      .startup-brand { margin: 25px 0 0; font-size: 15px; font-weight: 600; letter-spacing: .22em; }
+      .startup-brand span { color: #6ae3d1; }
+      .startup-message { margin: 30px 0 0; font-size: 15px; letter-spacing: .08em; }
+      .startup-caption { margin: 14px 0 0; color: #879eb1; font: 10px monospace; letter-spacing: .14em; }
+    </style>
+    <script>
+      window.addEventListener('error', (event) => {
+        if (event.target !== window && !(event.target instanceof HTMLScriptElement && event.target.type === 'module')) return;
+        const showError = () => {
+          const screen = document.getElementById('startup-screen');
+          if (!screen) return;
+          document.getElementById('startup-message').textContent = 'Nem sikerült elindítani az alkalmazást. Töltsd újra az oldalt.';
+          document.querySelector('.startup-caption').textContent = 'INDÍTÁSI HIBA';
+          screen.setAttribute('role', 'alert');
+        };
+        if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showError, { once: true });
+        else showError();
+      }, true);
+    </script>
   </head>
   <body>
+    <section id="startup-screen" class="startup-screen" role="status" aria-live="polite">
+      <div class="startup-content">
+        <div class="startup-orbit" aria-hidden="true"><div class="startup-planet"></div></div>
+        <p class="startup-brand">SOLAR<span>DRIFT</span></p>
+        <p class="startup-message" id="startup-message">Loading...</p>
+        <p class="startup-caption">A NAPRENDSZER ELŐKÉSZÍTÉSE</p>
+        <noscript><p>Az alkalmazás futtatásához engedélyezd a JavaScriptet.</p></noscript>
+      </div>
+    </section>
     <div id="app">
-      <main id="space" aria-label="Interaktív 3D Naprendszer">
+      <main id="space" aria-label="Interaktív 3D Naprendszer" inert>
         <div class="topbar">
           <a class="brand" href="#" aria-label="Solar Drift kezdőlap">
             <span class="brand-mark"><span></span></span>
@@ -25,10 +75,20 @@
             <span class="status-dot"></span>
             <span id="flight-state">FELFEDEZŐ MÓD</span>
           </div>
-          <button class="icon-button help-toggle" id="help-toggle" type="button" aria-label="Súgó megnyitása" title="Súgó (?)">
-            <span>?</span>
-            <span class="button-label">Súgó</span>
-          </button>
+          <div class="top-actions">
+            <button class="icon-button sound-toggle" id="sound-toggle" type="button" aria-label="Hangok némítása" aria-pressed="true" title="Hangok némítása">
+              <span aria-hidden="true">♪</span>
+              <span class="button-label" id="sound-label">Hang</span>
+            </button>
+            <button class="icon-button view-toggle" id="view-toggle" type="button" aria-label="Nézet váltása: jelenleg belső nézet" aria-pressed="false" title="Nézet váltása (V)">
+              <span>◈</span>
+              <span class="button-label" id="view-label">Belső nézet</span>
+            </button>
+            <button class="icon-button help-toggle" id="help-toggle" type="button" aria-label="Súgó megnyitása" title="Súgó (?)">
+              <span>?</span>
+              <span class="button-label">Súgó</span>
+            </button>
+          </div>
         </div>
 
         <div class="viewfinder" id="viewfinder" aria-hidden="true">
@@ -131,17 +191,17 @@
             </button>
           </div>
           <div class="time-value-row">
-            <span class="time-label">IDŐSEBESSÉG</span>
+            <span class="time-label">IDŐSEBESSÉG · 1–5</span>
             <strong id="time-speed-label">1×</strong>
           </div>
           <input id="time-speed" class="time-slider" type="range" min="0" max="4" step="1" value="1" aria-label="Idősebesség" />
           <div class="slider-labels"><span>0.1×</span><span>1×</span><span>10×</span><span>100×</span><span>1000×</span></div>
           <div class="time-shortcuts">
-            <button type="button" data-speed="0">0.1×</button>
-            <button type="button" data-speed="1" class="selected">1×</button>
-            <button type="button" data-speed="2">10×</button>
-            <button type="button" data-speed="3">100×</button>
-            <button type="button" data-speed="4">1000×</button>
+            <button type="button" data-speed="0" title="0.1× (1)">0.1×</button>
+            <button type="button" data-speed="1" class="selected" title="1× (2)">1×</button>
+            <button type="button" data-speed="2" title="10× (3)">10×</button>
+            <button type="button" data-speed="3" title="100× (4)">100×</button>
+            <button type="button" data-speed="4" title="1000× (5)">1000×</button>
           </div>
         </section>
 
@@ -179,10 +239,13 @@
             <span class="help-section-title">NÉZET ÉS IDŐ</span>
             <div class="key-row"><span>Egérrel nézz körül (húzás / pointer lock)</span><span><kbd>EGÉR</kbd></span></div>
             <div class="key-row"><span>Egérkurzor visszaengedése</span><span><kbd>ESC</kbd></span></div>
+            <div class="key-row"><span>Külső / belső nézet váltása</span><span><kbd>V</kbd></span></div>
             <div class="key-row"><span>Szimuláció szünet / folytatás</span><span><kbd>P</kbd></span></div>
+            <div class="key-row"><span>Idősebesség: 0.1× / 1× / 10× / 100× / 1000×</span><span><kbd>1–5</kbd></span></div>
             <div class="key-row"><span>Súgó ki / be</span><span><kbd>?</kbd></span></div>
           </div>
           <p class="help-note"><span>⌕</span> A célmezőben keress ki egy égitestet; a képernyőn megjelenő nyíl és távolságjelzés követi a kiválasztott célt. A Jump gomb a közelébe visz.</p>
+          <p class="help-note"><span>♪</span> Az ugrás és a hajtómű hangja a felső Hang gombbal némítható.</p>
           <p class="help-note"><span>✦</span> A hajó a hajtómű kikapcsolása után is sodródik. A bolygók gravitációja folyamatosan hat rá. Az időgyorsítás a bolygók keringését is felgyorsítja.</p>
         </aside>
       </main>

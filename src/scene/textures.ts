@@ -72,6 +72,7 @@ export function createPlanetTexture(type: string, baseColor: string, anisotropy:
   for (let y = 0; y < height; y += 1) {
     const latitude = y / height;
     const lat = (latitude - 0.5) * Math.PI;
+    
     for (let x = 0; x < width; x += 1) {
       const u = x / width;
       const broad = noise(u, latitude, seed, 4);
@@ -85,7 +86,8 @@ export function createPlanetTexture(type: string, baseColor: string, anisotropy:
         const heat = 0.85 + broad * 0.32 + cells * 0.09;
         color.setRGB(1, Math.max(0.27, 0.5 + broad * 0.24), Math.max(0.03, 0.1 + fine * 0.11));
         color.multiplyScalar(heat);
-      } else if (type === 'earth') {
+      } 
+      else if (type === 'earth') {
         const continents = Math.sin(u * 19 + Math.sin(latitude * 13 + seed) * 1.7)
           + Math.cos(latitude * 18 + Math.sin(u * 15) * 1.4)
           + Math.sin((u + latitude) * 31 + Math.cos(u * 9) * 1.3);
@@ -97,7 +99,8 @@ export function createPlanetTexture(type: string, baseColor: string, anisotropy:
           color.setRGB(0.19 + fine * 0.12, 0.34 + broad * 0.2, 0.18 + fine * 0.08);
           if (Math.abs(lat) < 0.3) color.lerp(new THREE.Color('#9c9b65'), 0.28);
         } else color.setRGB(0.025 + fine * 0.035, 0.18 + broad * 0.12, 0.42 + fine * 0.18);
-      } else if (type === 'jupiter' || type === 'saturn') {
+      } 
+      else if (type === 'jupiter' || type === 'saturn') {
         const stripe = band * (type === 'jupiter' ? 0.12 : 0.085) + (broad - 0.5) * 0.13;
         color.multiplyScalar(0.88 + stripe);
         const stormX = type === 'jupiter' ? 0.68 : 0.17;
@@ -106,18 +109,22 @@ export function createPlanetTexture(type: string, baseColor: string, anisotropy:
         const dy = (latitude - stormY) * 4;
         const storm = Math.exp(-(dx * dx * 22 + dy * dy * 18));
         if (storm > 0.1) color.lerp(new THREE.Color(type === 'jupiter' ? '#b54f32' : '#c18e50'), storm * 0.82);
-      } else if (type === 'uranus' || type === 'neptune') {
+      } 
+      else if (type === 'uranus' || type === 'neptune') {
         color.multiplyScalar(0.86 + band * 0.06 + (fine - 0.5) * 0.1);
         if (type === 'neptune' && Math.sin(u * 39 + latitude * 71) > 0.985) color.lerp(new THREE.Color('#b6d6ee'), 0.45);
-      } else if (type === 'mars') {
+      } 
+      else if (type === 'mars') {
         color.multiplyScalar(0.78 + broad * 0.45);
         if (Math.sin(u * 12 + latitude * 21) > 0.91) color.lerp(new THREE.Color('#4e493e'), 0.52);
         if (Math.abs(lat) > 1.23) color.lerp(new THREE.Color('#eee4d0'), 0.6);
-      } else if (type === 'venus') {
+      } 
+      else if (type === 'venus') {
         const cloudBand = Math.sin(latitude * 27 + Math.sin(u * 13) * 2) * 0.12;
         color.multiplyScalar(0.85 + broad * 0.22 + cloudBand);
         color.lerp(new THREE.Color('#fff0c1'), Math.max(0, fine - 0.7) * 0.26);
-      } else if (type === 'moon' || type === 'mercury') {
+      } 
+      else if (type === 'moon' || type === 'mercury') {
         color.multiplyScalar(0.7 + broad * 0.56);
         const crater = Math.sin(u * 83 + Math.sin(latitude * 47) * 9) * Math.cos(latitude * 95 + u * 15);
         if (crater > 0.83) color.multiplyScalar(0.7);
