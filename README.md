@@ -32,9 +32,17 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 - `Esc`: egérkurzor visszaengedése; `P`: szimuláció szüneteltetése.
 - `V` vagy a felső nézetváltó gomb: váltás a belső pilótafülke és a külső űrhajónézet között.
 - A felső Hang gombbal az ugrás és a hajtómű hangja némítható. A hangok az első vezérlési művelet után indulnak el a böngésző szabályai szerint.
-- `1` / `2` / `3` / `4` / `5`: idősebesség beállítása 0.1× / 1× / 10× / 100× / 1000× értékre.
+- `1` / `2` / `3` / `4` / `5`: idősebesség beállítása 1× / 10× / 100× / 1000× / 5000× értékre.
 - A súgó a `?` gombbal nyitható meg, az idősebesség pedig a panelen állítható.
-- A célmezőben a Nap, a bolygók és a Hold választható ki a Naptól mért távolságuk szerinti listából; a képernyőn iránymutató és távolság jelenik meg. A `Jump` gomb 5–10 másodperces, a távolságtól függő animációval biztonságos közelségbe visz; `Shift` nyomva tartásával az ugrás háromszor gyorsabb. Az első 2 másodpercben a kamera a célra fordul.
+- A repülési adatok fejlécében lévő `››` gombbal a vezérlőpanel összecsukható; a `‹‹` gombbal újra megnyílik.
+- A látótérben a legfeljebb tíz legközelebbi égitest neve a helyén jelenik meg.
+- Kiválasztott égitest esetén a bal oldali `i` gombbal vagy az `I` billentyűvel nyitható meg és zárható be a forrásokat is tartalmazó ismertető.
+- A célmezőben a Nap, a bolygók és a Hold választható ki a Naptól mért távolságuk szerinti listából; a képernyőn iránymutató és távolság jelenik meg. A `J` (Jump) gomb 5–10 másodperces, a távolságtól függő animációval biztonságos közelségbe visz; `Shift` nyomva tartásával az ugrás háromszor gyorsabb. Az első 2 másodpercben a kamera a célra fordul.
+- `J`: ugrás a célponthoz; `Shift` + `J`: gyorsított ugrás. A `T` (Track) gomb vagy billentyű 2 másodperc alatt igazítja a sebességet a kiválasztott célpont aktuális sebességéhez; utána a további mozgást ismét a szimuláció határozza meg. Célváltás vagy ugrás megszakítja az igazítást.
+- `C` (Center): a kamera hang nélkül, fokozatosan a kiválasztott célpont felé fordul; a szimuláció közben tovább működik.
+- `L`: a kijelölt célpont melletti adatpanel elrejtése vagy megjelenítése; az irányjelző látható marad.
+- A bal alsó műszer türkiz pontja a hajóhoz viszonyított előre/hátra és oldalirányú gyorsulást, borostyán pontja a fordulási sebességet jelzi. A szám a teljes gyorsulás nagysága m/s²-ben, beleértve a függőleges összetevőt is; ugráskor a valós idő, egyébként a szimulációs idő szerinti változást mutatja.
+- `O`: a kiválasztott célpont pályájának zöld kiemelése ki- vagy bekapcsolható. A Napnak nincs megjeleníthető pályája; a Hold pályája a Föld körül látható.
 - Az ugrás animációja alatt a szimulációs idő és a repülésvezérlés szünetel; a hang az utolsó 0,5 másodpercben fokozatosan elhalkul.
 
 ## Fizikai modell
@@ -55,5 +63,6 @@ Az űrhajó és a pilótafülke a csillagászati lépték miatt külön, kamerá
 - `src/assets/planets/`: a bolygók helyi textúrafájljai.
 - `src/controls/`: billentyűzetes és egérvezérlés.
 - `src/ui/`: telemetria, idővezérlés és súgó.
+- `src/ui/bodyInfoData.ts`: az égitestek magyar ismertetői és forrásai.
 
 A szimuláció nem kezel DOM-elemeket vagy Three.js-mesh-eket: az állapotot a jelenet jeleníti meg, a kezelőfelület pedig ezt az állapotot olvassa és a vezérlést továbbítja.

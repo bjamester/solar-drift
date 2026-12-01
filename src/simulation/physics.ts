@@ -56,7 +56,7 @@ export function createSimulation(): SimulationState {
     shipVelocity: new THREE.Vector3(),
     bodyPositions: new Map(),
     elapsedSeconds: 0,
-    timeScaleIndex: 1,
+    timeScaleIndex: 0,
     paused: false,
     thrusting: false,
   };
@@ -147,6 +147,12 @@ export function getTargetTelemetry(
   };
 }
 
+export function getTargetVelocity(state: SimulationState, targetId: string): THREE.Vector3 | null {
+  if (targetId === 'sun') return new THREE.Vector3();
+  const body = ALL_BODIES.find((item) => item.id === targetId);
+  return body ? getOrbitalVelocity(body, state.elapsedSeconds) : null;
+}
+
 export function getJumpDestination(state: SimulationState, targetId: string): JumpDestination | null {
   const target = TARGET_OBJECTS.find((item) => item.id === targetId);
   if (!target) return null;
@@ -198,14 +204,18 @@ function updateCelestialPositions(state: SimulationState, time: number): void {
   }
 
   const earthPosition = state.bodyPositions.get('earth')!;
-  const moonAngle = MOON.phase + ((Math.PI * 2) / (MOON.periodDays * 86_400)) * time;
   state.bodyPositions.set(
     MOON.id,
-    earthPosition.clone().add(new THREE.Vector3(
-      Math.cos(moonAngle) * 384_400,
-      Math.sin(moonAngle * 0.44) * 18_000,
-      Math.sin(moonAngle) * 384_400,
-    )),
+    earthPosition.clone().add(getMoonOrbitOffset(time)),
+  );
+}
+
+export function getMoonOrbitOffset(time: number): THREE.Vector3 {
+  const angle = MOON.phase + ((Math.PI * 2) / (MOON.periodDays * 86_400)) * time;
+  return new THREE.Vector3(
+    Math.cos(angle) * 384_400,
+    Math.sin(angle * 0.44) * 18_000,
+    Math.sin(angle) * 384_400,
   );
 }
 
@@ -231,7 +241,7 @@ function getOrbitalVelocity(body: CelestialBody, time: number): THREE.Vector3 {
 
   const angularSpeed = (Math.PI * 2) / (body.periodDays * 86_400);
   const angle = body.phase + angularSpeed * time;
-  const speed = Math.sqrt(SUN_MU / (body.orbitAU * AU_KM));
+  const speed = angularSpeed * body.orbitAU * AU_KM;
   return new THREE.Vector3(-Math.sin(angle) * speed, 0, Math.cos(angle) * speed);
 }
 

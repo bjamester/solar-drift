@@ -100,6 +100,8 @@
           <span class="reticle-dot"></span>
         </div>
 
+        <div class="body-labels" id="body-labels" aria-hidden="true"></div>
+
         <div class="jump-overlay hidden" id="jump-overlay" aria-live="polite">
           <div class="jump-card">
             <span class="jump-eyebrow">NAVIGÁCIÓS UGRÁS</span>
@@ -128,13 +130,49 @@
           <span id="scene-hint-text">KATTINTS A VEZETÉSHEZ</span>
         </div>
 
-        <section class="telemetry panel" aria-label="Repülési adatok">
+        <div class="motion-meter" title="Türkiz: gyorsulás előre/hátra és oldalra. Borostyán: fordulási sebesség.">
+          <div class="motion-meter-dial" aria-hidden="true">
+            <span class="motion-meter-cross"></span>
+            <span id="motion-acceleration-dot" class="motion-meter-dot"></span>
+            <span id="motion-turn-dot" class="motion-meter-turn" hidden></span>
+          </div>
+          <span class="motion-meter-caption">GYORSULÁS</span>
+          <output id="motion-acceleration-value" aria-label="Teljes gyorsulás" aria-live="off">0,0 m/s²</output>
+        </div>
+
+        <button id="info-toggle" class="info-toggle panel" type="button" aria-label="Égitest adatainak megnyitása" aria-controls="body-info-panel" aria-expanded="false" title="Égitest adatai (I)" hidden>
+          <span aria-hidden="true">i</span>
+        </button>
+        <aside id="body-info-panel" class="body-info-panel panel hidden" aria-labelledby="body-info-name" aria-hidden="true" inert>
+          <div class="panel-heading">
+            <div>
+              <span class="eyebrow">ÉGITEST ADATAI</span>
+              <h2 id="body-info-name"></h2>
+            </div>
+            <button id="info-close" class="close-button" type="button" aria-label="Égitest adatainak bezárása">×</button>
+          </div>
+          <p id="body-info-description" class="body-info-description"></p>
+          <dl id="body-info-facts" class="body-info-facts"></dl>
+          <div class="body-info-sources">
+            <span class="help-section-title">FORRÁSOK</span>
+            <div id="body-info-sources"></div>
+          </div>
+        </aside>
+
+        <button id="panel-restore" class="panel-restore panel" type="button" aria-label="Vezérlőpanel megnyitása" aria-controls="telemetry-panel time-panel" aria-expanded="false">
+          <span aria-hidden="true">‹‹</span> Vezérlőpanel
+        </button>
+
+        <section id="telemetry-panel" class="telemetry panel" aria-label="Repülési adatok">
           <div class="panel-heading">
             <div>
               <span class="eyebrow">01 / TELEMETRIA</span>
               <h1>Repülési adatok</h1>
             </div>
-            <span class="live-indicator"><i></i> ÉLŐ</span>
+            <div class="panel-heading-actions">
+              <span class="live-indicator"><i></i> ÉLŐ</span>
+              <button id="panel-collapse" class="panel-collapse" type="button" aria-label="Vezérlőpanel összecsukása" aria-controls="telemetry-panel time-panel" aria-expanded="true" title="Vezérlőpanel összecsukása">››</button>
+            </div>
           </div>
           <div class="target-picker">
             <div class="target-picker-label">
@@ -143,13 +181,16 @@
             </div>
             <div class="target-picker-controls">
               <div class="target-select-wrap">
-                <select id="target-select" aria-label="Célobjektum kiválasztása">
-                  <option value="">Válassz célpontot…</option>
-                </select>
+                <button id="target-select" class="target-select" type="button" role="combobox" aria-label="Célobjektum kiválasztása" aria-controls="target-options" aria-expanded="false" aria-haspopup="listbox">
+                  <span id="target-select-label">Válassz célpontot…</span><span class="target-select-arrow" aria-hidden="true"></span>
+                </button>
                 <button id="target-clear" type="button" aria-label="Célobjektum törlése" title="Cél törlése">×</button>
               </div>
-              <button id="target-jump" class="target-jump" type="button" title="Ugrás a kiválasztott égitest közelébe" disabled>Jump</button>
+              <button id="target-jump" class="target-action" type="button" aria-label="Jump" title="Jump – ugrás a kiválasztott égitesthez (J)" disabled>J</button>
+              <button id="target-track" class="target-action" type="button" aria-label="Track" title="Track – sebesség igazítása a célponthoz (T)" disabled>T</button>
+              <button id="target-center" class="target-action" type="button" aria-label="Center" title="Center – fordulás a célpont felé (C)" disabled>C</button>
             </div>
+            <div id="orbit-status" class="orbit-status" aria-live="polite"></div>
           </div>
           <div class="speed-readout">
             <span class="metric-label">SEBESSÉG</span>
@@ -179,8 +220,9 @@
             <span id="coordinates">1.00 AU &nbsp;·&nbsp; Ekliptika</span>
           </div>
         </section>
+        <div id="target-options" class="target-options" role="listbox" aria-label="Választható célpontok" hidden></div>
 
-        <section class="time-panel panel" aria-label="Idővezérlés">
+        <section id="time-panel" class="time-panel panel" aria-label="Idővezérlés">
           <div class="time-heading">
             <div>
               <span class="eyebrow">02 / IDŐVEZÉRLÉS</span>
@@ -194,14 +236,14 @@
             <span class="time-label">IDŐSEBESSÉG · 1–5</span>
             <strong id="time-speed-label">1×</strong>
           </div>
-          <input id="time-speed" class="time-slider" type="range" min="0" max="4" step="1" value="1" aria-label="Idősebesség" />
-          <div class="slider-labels"><span>0.1×</span><span>1×</span><span>10×</span><span>100×</span><span>1000×</span></div>
+          <input id="time-speed" class="time-slider" type="range" min="0" max="4" step="1" value="0" aria-label="Idősebesség" />
+          <div class="slider-labels"><span>1×</span><span>10×</span><span>100×</span><span>1000×</span><span>5000×</span></div>
           <div class="time-shortcuts">
-            <button type="button" data-speed="0" title="0.1× (1)">0.1×</button>
-            <button type="button" data-speed="1" class="selected" title="1× (2)">1×</button>
-            <button type="button" data-speed="2" title="10× (3)">10×</button>
-            <button type="button" data-speed="3" title="100× (4)">100×</button>
-            <button type="button" data-speed="4" title="1000× (5)">1000×</button>
+            <button type="button" data-speed="0" class="selected" title="1× (1)">1×</button>
+            <button type="button" data-speed="1" title="10× (2)">10×</button>
+            <button type="button" data-speed="2" title="100× (3)">100×</button>
+            <button type="button" data-speed="3" title="1000× (4)">1000×</button>
+            <button type="button" data-speed="4" title="5000× (5)">5000×</button>
           </div>
         </section>
 
@@ -234,6 +276,12 @@
             <div class="key-row"><span>Fel / le</span><span><kbd>SPACE</kbd><kbd>CTRL</kbd></span></div>
             <div class="key-row"><span>Hajtómű-fékezés</span><span><kbd>X</kbd></span></div>
             <div class="key-row"><span>Gyorsított hajtás</span><span><kbd>SHIFT</kbd></span></div>
+            <div class="key-row"><span>Ugrás a célponthoz</span><span><kbd>J</kbd></span></div>
+            <div class="key-row"><span>Sebesség igazítása a célponthoz</span><span><kbd>T</kbd></span></div>
+            <div class="key-row"><span>Fordulás a célpont felé</span><span><kbd>C</kbd></span></div>
+            <div class="key-row"><span>Célpont pályája ki / be</span><span><kbd>O</kbd></span></div>
+            <div class="key-row"><span>Célpont adatai ki / be</span><span><kbd>I</kbd></span></div>
+            <div class="key-row"><span>Célpont melletti panel ki / be</span><span><kbd>L</kbd></span></div>
           </div>
           <div class="help-section">
             <span class="help-section-title">NÉZET ÉS IDŐ</span>
@@ -241,12 +289,13 @@
             <div class="key-row"><span>Egérkurzor visszaengedése</span><span><kbd>ESC</kbd></span></div>
             <div class="key-row"><span>Külső / belső nézet váltása</span><span><kbd>V</kbd></span></div>
             <div class="key-row"><span>Szimuláció szünet / folytatás</span><span><kbd>P</kbd></span></div>
-            <div class="key-row"><span>Idősebesség: 0.1× / 1× / 10× / 100× / 1000×</span><span><kbd>1–5</kbd></span></div>
+            <div class="key-row"><span>Idősebesség: 1× / 10× / 100× / 1000× / 5000×</span><span><kbd>1–5</kbd></span></div>
             <div class="key-row"><span>Súgó ki / be</span><span><kbd>?</kbd></span></div>
           </div>
           <p class="help-note"><span>⌕</span> A célmezőben keress ki egy égitestet; a képernyőn megjelenő nyíl és távolságjelzés követi a kiválasztott célt. A Jump gomb a közelébe visz.</p>
           <p class="help-note"><span>♪</span> Az ugrás és a hajtómű hangja a felső Hang gombbal némítható.</p>
           <p class="help-note"><span>✦</span> A hajó a hajtómű kikapcsolása után is sodródik. A bolygók gravitációja folyamatosan hat rá. Az időgyorsítás a bolygók keringését is felgyorsítja.</p>
+          <p class="help-note"><span>◉</span> A bal alsó műszeren a türkiz pont a hajóhoz viszonyított vízszintes gyorsulást, a borostyán pont a fordulás sebességét mutatja. A szám a teljes gyorsulás, a fel- és lefelé irányuló összetevővel együtt.</p>
         </aside>
       </main>
     </div>

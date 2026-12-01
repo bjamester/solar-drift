@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { MOON, PLANETS } from '../simulation/bodies';
 import type { CelestialBody } from '../simulation/bodies';
 import { AU_KM, KM_PER_UNIT } from '../simulation/constants';
+import { getMoonOrbitOffset } from '../simulation/physics';
 import { createPlanetTexture, createSunGlowTexture, loadPlanetTexture, loadCloudTexture } from './textures';
 
 export type SpaceScene = {
@@ -12,6 +13,8 @@ export type SpaceScene = {
   sunGlow: THREE.Sprite;
   stars: THREE.Points;
   bodyMeshes: Map<string, THREE.Mesh>;
+  orbitLines: Map<string, THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial>>;
+  moonOrbit: THREE.Line;
 };
 
 export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
@@ -25,7 +28,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#050812');
 
-  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.01, 12_000);
+  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.001, 12_000);
   camera.rotation.order = 'YXZ';
 
   scene.add(new THREE.AmbientLight(0x9aafd8, 0.32));
@@ -61,9 +64,12 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
   scene.add(createAsteroidBelt());
 
   const bodyMeshes = new Map<string, THREE.Mesh>();
+  const orbitLines = new Map<string, THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial>>();
   for (const body of PLANETS) {
     const orbitRadius = body.orbitAU * AU_KM / KM_PER_UNIT;
-    scene.add(createOrbitLine(orbitRadius, body.color));
+    const orbit = createOrbitLine(orbitRadius, body.color);
+    orbitLines.set(body.id, orbit);
+    scene.add(orbit);
     const mesh = createBodyMesh(body, anisotropy);
     bodyMeshes.set(body.id, mesh);
     scene.add(mesh);
@@ -73,7 +79,41 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
   bodyMeshes.set(MOON.id, moon);
   scene.add(moon);
 
-  return { scene, camera, renderer, sun, sunGlow, stars, bodyMeshes };
+  const moonOrbit = new THREE.Line(
+    new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(361 * 3), 3)),
+    new THREE.LineBasicMaterial({ color: '#6ae3d1', toneMapped: false }),
+  );
+  moonOrbit.visible = false;
+  scene.add(moonOrbit);
+
+  return { scene, camera, renderer, sun, sunGlow, stars, bodyMeshes, orbitLines, moonOrbit };
+}
+
+export function setHighlightedOrbit(space: SpaceScene, targetId: string | null): void {
+  for (const body of PLANETS) {
+    const material = space.orbitLines.get(body.id)!.material;
+    const selected = body.id === targetId;
+    material.color.set(selected ? '#6ae3d1' : body.color);
+    material.opacity = selected ? 1 : 0.18;
+    material.toneMapped = !selected;
+    material.needsUpdate = true;
+  }
+  space.moonOrbit.visible = targetId === MOON.id;
+}
+
+export function syncMoonOrbit(space: SpaceScene, positions: Map<string, THREE.Vector3>, time: number): void {
+  if (!space.moonOrbit.visible) return;
+  const earth = positions.get('earth');
+  if (!earth) return;
+  space.moonOrbit.position.copy(earth).divideScalar(KM_PER_UNIT);
+  const position = space.moonOrbit.geometry.getAttribute('position');
+  for (let i = 0; i <= 360; i += 1) {
+    const offset = getMoonOrbitOffset(time + (i / 360) * MOON.periodDays * 86_400)
+      .divideScalar(KM_PER_UNIT);
+    position.setXYZ(i, offset.x, offset.y, offset.z);
+  }
+  position.needsUpdate = true;
+  space.moonOrbit.geometry.computeBoundingSphere();
 }
 
 export function syncBodyMeshes(space: SpaceScene, positions: Map<string, THREE.Vector3>): void {
@@ -168,7 +208,7 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): THREE.Mesh {
   return mesh;
 }
 
-function createOrbitLine(radius: number, color: string): THREE.LineLoop {
+function createOrbitLine(radius: number, color: string): THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial> {
   const points: THREE.Vector3[] = [];
   for (let i = 0; i <= 360; i += 1) {
     const angle = (i / 360) * Math.PI * 2;

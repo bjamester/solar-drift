@@ -2,7 +2,9 @@ import * as THREE from 'three';
 import './style.css';
 import { createSounds } from './audio/sounds';
 import { createFlightControls } from './controls/flightControls';
-import { createSpaceScene, resizeSpaceScene, syncBodyMeshes } from './scene/createScene';
+import { smootherStep, turnCameraTowards } from './controls/cameraTurn';
+import { advanceVelocityTrack } from './controls/velocityTrack';
+import { createSpaceScene, resizeSpaceScene, setHighlightedOrbit, syncBodyMeshes, syncMoonOrbit } from './scene/createScene';
 import { createShipView } from './scene/shipView';
 import {
   createSimulation,
@@ -10,12 +12,14 @@ import {
   getJumpDurationMs,
   getJumpDestination,
   getTargetTelemetry,
+  getTargetVelocity,
   getTelemetry,
 } from './simulation/physics';
 import type { Dashboard } from './ui/dashboard';
 import { createDashboard } from './ui/dashboard';
-import { JUMP_TURN_DURATION_MS, KM_PER_UNIT } from './simulation/constants';
+import { JUMP_TURN_DURATION_MS, KM_PER_UNIT, TRACK_DURATION_MS } from './simulation/constants';
 import type { JumpDestination } from './simulation/physics';
+import { createMotionMeter } from './simulation/motionMeter';
 
 type JumpTransition = {
   startedAt: number;
@@ -45,7 +49,10 @@ space.camera.rotation.y = -0.28;
 syncBodyMeshes(space, simulation.bodyPositions);
 
 let selectedTargetId: string | null = null;
+let orbitVisible = false;
 let jumpTransition: JumpTransition | null = null;
+let centerTransition: { startedAt: number; targetId: string; startRotation: THREE.Quaternion } | null = null;
+let trackTransition: { startedAt: number; targetId: string; progress: number } | null = null;
 let externalView = false;
 let soundEnabled = true;
 let dashboard: Dashboard;
@@ -66,6 +73,35 @@ dashboard = createDashboard({
   },
   onTargetChange: (targetId) => {
     selectedTargetId = targetId;
+    centerTransition = null;
+    trackTransition = null;
+    if (!targetId) orbitVisible = false;
+    setHighlightedOrbit(space, orbitVisible ? targetId : null);
+    dashboard.setOrbitVisible(orbitVisible, targetId);
+  },
+  onTrack: (targetId) => {
+    if (jumpTransition) return;
+    const velocity = getTargetVelocity(simulation, targetId);
+    if (!velocity) {
+      console.error(`Nem található a követendő célpont: ${targetId}`);
+      return;
+    }
+    trackTransition = { startedAt: performance.now(), targetId, progress: 0 };
+  },
+  onCenter: (targetId) => {
+    if (jumpTransition) return;
+    const target = getTargetTelemetry(simulation, targetId);
+    if (!target || target.direction.lengthSq() < 1e-12) {
+      console.error(`Nem lehet a célpont felé fordulni: ${targetId}`);
+      return;
+    }
+    centerTransition = { startedAt: performance.now(), targetId, startRotation: space.camera.quaternion.clone() };
+  },
+  onOrbitToggle: () => {
+    if (!selectedTargetId) return;
+    orbitVisible = !orbitVisible;
+    setHighlightedOrbit(space, orbitVisible ? selectedTargetId : null);
+    dashboard.setOrbitVisible(orbitVisible, selectedTargetId);
   },
   onViewToggle: () => {
     externalView = !externalView;
@@ -75,6 +111,8 @@ dashboard = createDashboard({
     if (jumpTransition) return;
     const destination = getJumpDestination(simulation, targetId);
     if (!destination) return;
+    centerTransition = null;
+    trackTransition = null;
     const now = performance.now();
     const durationMs = getJumpDurationMs(destination.distanceKm) / (fast ? 3 : 1);
     sounds.setEngine(false, false);
@@ -99,12 +137,15 @@ const controls = createFlightControls(space.camera, canvas, {
   onThrustKeyDown: sounds.unlock,
 });
 
+const motionMeter = createMotionMeter(simulation.shipVelocity, space.camera.quaternion);
 let lastFrame = performance.now();
+let previousSimulationTime = simulation.elapsedSeconds;
 let uiUpdateElapsed = 0;
 
 function animate(now: number): void {
     requestAnimationFrame(animate);
-  const delta = Math.min((now - lastFrame) / 1000, 0.05);
+  const realDelta = (now - lastFrame) / 1000;
+  const delta = Math.min(realDelta, 0.05);
   lastFrame = now;
 
   const activeJump = jumpTransition;
@@ -122,6 +163,22 @@ function animate(now: number): void {
   if (activeJump) advanceJumpTransition(activeJump, now);
   else advanceSimulation(simulation, delta, input);
 
+  if (!activeJump && trackTransition) {
+    const targetVelocity = getTargetVelocity(simulation, trackTransition.targetId);
+    if (!targetVelocity) {
+      console.error(`Nem található a követendő célpont: ${trackTransition.targetId}`);
+      trackTransition = null;
+    } else {
+      trackTransition.progress = advanceVelocityTrack(
+        simulation.shipVelocity,
+        targetVelocity,
+        trackTransition.progress,
+        (now - trackTransition.startedAt) / TRACK_DURATION_MS,
+      );
+      if (trackTransition.progress >= 1) trackTransition = null;
+    }
+  }
+
   space.camera.position.copy(simulation.shipPosition).divideScalar(KM_PER_UNIT);
   if (activeJump) {
     space.camera.lookAt(activeJump.destination.targetPosition.clone().divideScalar(KM_PER_UNIT));
@@ -129,8 +186,28 @@ function animate(now: number): void {
     const easedTurn = smootherStep(turnProgress);
     const targetRotation = space.camera.quaternion.clone();
     space.camera.quaternion.copy(activeJump.startRotation).slerp(targetRotation, easedTurn);
+  } else if (centerTransition) {
+    const target = getTargetTelemetry(simulation, centerTransition.targetId);
+    const progress = (now - centerTransition.startedAt) / JUMP_TURN_DURATION_MS;
+    if (!target || !turnCameraTowards(space.camera, centerTransition.startRotation, target.direction, progress)) {
+      console.error(`Nem lehet a célpont felé fordulni: ${centerTransition.targetId}`);
+      centerTransition = null;
+    } else if (progress >= 1) {
+      centerTransition = null;
+    }
   }
+  const motion = motionMeter.sample(
+    simulation.shipVelocity,
+    space.camera.quaternion,
+    realDelta,
+    simulation.elapsedSeconds - previousSimulationTime,
+    activeJump !== null,
+  );
+  previousSimulationTime = simulation.elapsedSeconds;
+  dashboard.updateMotionMeter(motion);
   syncBodyMeshes(space, simulation.bodyPositions);
+  syncMoonOrbit(space, simulation.bodyPositions, simulation.elapsedSeconds);
+  dashboard.updateBodyLabels(space);
   dashboard.updateTargetGuide(
     getTargetTelemetry(simulation, selectedTargetId),
     space.camera,
@@ -169,10 +246,6 @@ function advanceJumpTransition(transition: JumpTransition, now: number): void {
   sounds.stopJump();
   jumpTransition = null;
   dashboard.setJumping(false);
-}
-
-function smootherStep(progress: number): number {
-  return progress ** 3 * (progress * (progress * 6 - 15) + 10);
 }
 
 window.addEventListener('resize', () => {
