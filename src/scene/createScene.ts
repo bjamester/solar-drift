@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { MOON, PLANETS } from '../simulation/bodies';
 import type { CelestialBody } from '../simulation/bodies';
 import { AU_KM, KM_PER_UNIT } from '../simulation/constants';
-import { createPlanetTexture, createSunGlowTexture } from './textures';
+import { createPlanetTexture, createSunGlowTexture, loadPlanetTexture, loadCloudTexture } from './textures';
 
 export type SpaceScene = {
   scene: THREE.Scene;
@@ -96,6 +96,13 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): THREE.Mesh {
     roughness: body.kind === 'gas' ? 0.78 : 0.92,
     metalness: 0.02,
   });
+  if (body.kind !== 'moon') {
+    loadPlanetTexture(body.texture, anisotropy, (texture) => {
+      material.map?.dispose();
+      material.map = texture;
+      material.needsUpdate = true;
+    });
+  }
   const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 36), material);
   mesh.name = body.name;
 
@@ -128,6 +135,27 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): THREE.Mesh {
         depthWrite: false,
       }),
     ));
+  }
+
+  if (body.id === 'earth') {
+    const cloudRadius = radius * 1.025;
+    const cloudMaterial = new THREE.MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0.6,
+      depthWrite: false,
+    });
+    
+    loadCloudTexture('earth', anisotropy, (texture) => {
+      cloudMaterial.map = texture;
+      cloudMaterial.needsUpdate = true;
+    });
+
+    const cloudMesh = new THREE.Mesh(
+      new THREE.SphereGeometry(cloudRadius, 48, 36),
+      cloudMaterial,
+    );
+    mesh.add(cloudMesh);
   }
 
   return mesh;

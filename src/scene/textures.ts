@@ -1,5 +1,61 @@
 import * as THREE from 'three';
 
+const planetTextureUrls: Record<string, string> = {
+  mercury: new URL('../assets/planets/mercury.jpg', import.meta.url).href,
+  venus: new URL('../assets/planets/venus_atmosphere.jpg', import.meta.url).href,
+  earth: new URL('../assets/planets/earth_daymap.jpg', import.meta.url).href,
+  mars: new URL('../assets/planets/mars.jpg', import.meta.url).href,
+  jupiter: new URL('../assets/planets/jupiter.jpg', import.meta.url).href,
+  saturn: new URL('../assets/planets/saturn.jpg', import.meta.url).href,
+  uranus: new URL('../assets/planets/uranus.jpg', import.meta.url).href,
+  neptune: new URL('../assets/planets/neptune.jpg', import.meta.url).href,
+};
+
+const cloudTextureUrls: Record<string, string> = {
+  earth: new URL('../assets/planets/earth_clouds.jpg', import.meta.url).href,
+};
+
+const textureLoader = new THREE.TextureLoader();
+
+export function loadPlanetTexture(
+  type: string,
+  anisotropy: number,
+  onLoad: (texture: THREE.Texture) => void,
+): void {
+  const url = planetTextureUrls[type];
+  if (!url) {
+    console.error(`Nincs bolygótextúra ehhez: ${type}`);
+    return;
+  }
+
+  textureLoader.load(url, (texture) => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = anisotropy;
+    onLoad(texture);
+  }, undefined, (error) => {
+    console.error(`Nem sikerült betölteni a bolygótextúrát: ${url}`, error);
+  });
+}
+
+export function loadCloudTexture(
+  type: string,
+  anisotropy: number,
+  onLoad: (texture: THREE.Texture) => void,
+): void {
+  const url = cloudTextureUrls[type];
+  if (!url) {
+    return;
+  }
+
+  textureLoader.load(url, (texture) => {
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.anisotropy = anisotropy;
+    onLoad(texture);
+  }, undefined, (error) => {
+    console.error(`Nem sikerült betölteni a felhő textúrát: ${url}`, error);
+  });
+}
+
 export function createPlanetTexture(type: string, baseColor: string, anisotropy: number): THREE.CanvasTexture {
   const textureCanvas = document.createElement('canvas');
   const width = 512;
