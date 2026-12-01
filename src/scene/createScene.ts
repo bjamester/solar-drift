@@ -142,7 +142,7 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): THREE.Mesh {
     const cloudMaterial = new THREE.MeshBasicMaterial({
       color: '#ffffff',
       transparent: true,
-      opacity: 0.6,
+      opacity: 0.35,
       depthWrite: false,
     });
     
