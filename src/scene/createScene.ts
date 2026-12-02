@@ -17,8 +17,10 @@ export type SpaceScene = {
   moonOrbit: THREE.Line;
 };
 
+const moonOffsetScratch = new THREE.Vector3();
+
 export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -84,6 +86,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
     new THREE.LineBasicMaterial({ color: '#6ae3d1', toneMapped: false }),
   );
   moonOrbit.visible = false;
+  moonOrbit.frustumCulled = false;
   scene.add(moonOrbit);
 
   return { scene, camera, renderer, sun, sunGlow, stars, bodyMeshes, orbitLines, moonOrbit };
@@ -108,12 +111,11 @@ export function syncMoonOrbit(space: SpaceScene, positions: Map<string, THREE.Ve
   space.moonOrbit.position.copy(earth).divideScalar(KM_PER_UNIT);
   const position = space.moonOrbit.geometry.getAttribute('position');
   for (let i = 0; i <= 360; i += 1) {
-    const offset = getMoonOrbitOffset(time + (i / 360) * MOON.periodDays * 86_400)
+    getMoonOrbitOffset(time + (i / 360) * MOON.periodDays * 86_400, moonOffsetScratch)
       .divideScalar(KM_PER_UNIT);
-    position.setXYZ(i, offset.x, offset.y, offset.z);
+    position.setXYZ(i, moonOffsetScratch.x, moonOffsetScratch.y, moonOffsetScratch.z);
   }
   position.needsUpdate = true;
-  space.moonOrbit.geometry.computeBoundingSphere();
 }
 
 export function syncBodyMeshes(space: SpaceScene, positions: Map<string, THREE.Vector3>): void {

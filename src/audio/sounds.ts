@@ -1,5 +1,6 @@
 const jumpSoundUrl = new URL('./hyper-jump.mp3', import.meta.url).href;
 const JUMP_FADE_SECONDS = 0.5;
+const ENGINE_RELEASE_MS = 600;
 
 export function createSounds() {
   let context: AudioContext | null = null;
@@ -8,6 +9,8 @@ export function createSounds() {
   let engineGain: GainNode | null = null;
   let engineTone: OscillatorNode | null = null;
   let engineFilter: BiquadFilterNode | null = null;
+  let engineSources: AudioScheduledSourceNode[] = [];
+  let engineReleaseTimer: ReturnType<typeof setTimeout> | undefined;
   let jumpAudio: HTMLAudioElement | null = null;
   let jumpGain: GainNode | null = null;
   let jumpRequest = 0;
@@ -76,11 +79,57 @@ export function createSounds() {
     noiseGain.gain.value = 0.55;
     noiseSource.connect(engineFilter).connect(noiseGain).connect(engineGain);
     noiseSource.start();
+    engineSources = [engineTone, noiseSource];
+  }
+
+  function destroyEngine(): void {
+    for (const source of engineSources) {
+      source.stop();
+      source.disconnect();
+    }
+    engineSources = [];
+    engineGain?.disconnect();
+    engineGain = null;
+    engineTone = null;
+    engineFilter = null;
+    engineActive = false;
+    engineBoost = false;
+  }
+
+  function isJumpPlaying(): boolean {
+    return jumpAudio !== null && !jumpAudio.paused;
+  }
+
+  function suspendWhenIdle(): void {
+    if (!context || context.state !== 'running' || engineGain || isJumpPlaying()) return;
+    // Sound may have been requested while the suspension was pending, so resume if so.
+    void context.suspend().then(() => {
+      if (engineGain || isJumpPlaying()) void unlock();
+    });
+  }
+
+  function cancelEngineRelease(): void {
+    clearTimeout(engineReleaseTimer);
+    engineReleaseTimer = undefined;
+  }
+
+  // The engine nodes keep the audio thread busy even at zero gain, so drop them once the fade-out ends.
+  function scheduleEngineRelease(): void {
+    cancelEngineRelease();
+    engineReleaseTimer = setTimeout(() => {
+      engineReleaseTimer = undefined;
+      destroyEngine();
+      suspendWhenIdle();
+    }, ENGINE_RELEASE_MS);
   }
 
   function setEngine(active: boolean, boost: boolean): void {
     if (!context || !master || !noise) return;
-    if (active) createEngine(context);
+    if (active) {
+      cancelEngineRelease();
+      createEngine(context);
+      if (context.state === 'suspended') void unlock();
+    }
     if (!engineGain || !engineTone || !engineFilter) return;
     if (active === engineActive && boost === engineBoost) return;
     engineActive = active;
@@ -89,6 +138,7 @@ export function createSounds() {
     engineGain.gain.setTargetAtTime(active ? (boost ? 0.22 : 0.15) : 0, now, 0.06);
     engineTone.frequency.setTargetAtTime(boost ? 100 : 70, now, 0.12);
     engineFilter.frequency.setTargetAtTime(boost ? 800 : 450, now, 0.12);
+    if (!active) scheduleEngineRelease();
   }
 
   function stopJump(): void {
@@ -100,6 +150,7 @@ export function createSounds() {
     if (!jumpAudio) return;
     jumpAudio.pause();
     jumpAudio.currentTime = 0;
+    suspendWhenIdle();
   }
 
   function startJump(startedAt: number, durationMs: number): void {
@@ -158,6 +209,7 @@ export function createSounds() {
     },
     updateVisibility: updateMaster,
     dispose: () => {
+      cancelEngineRelease();
       stopJump();
       if (context && context.state !== 'closed') {
         void context.close().catch((error: unknown) => console.error('Nem sikerült lezárni a hangokat.', error));

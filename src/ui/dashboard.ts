@@ -34,6 +34,23 @@ export type Dashboard = {
   showDragFallback: () => void;
 };
 
+type BodyLabel = {
+  targetId: string;
+  element: HTMLElement;
+  shown: boolean;
+  translate: string;
+  leftAligned: boolean;
+  distance: number;
+  x: number;
+  y: number;
+};
+
+const MAX_VISIBLE_LABELS = 10;
+
+function setText(element: HTMLElement, text: string): void {
+  if (element.textContent !== text) element.textContent = text;
+}
+
 export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
   const speedValue = document.querySelector<HTMLElement>('#speed-value')!;
   const speedBar = document.querySelector<HTMLElement>('#speed-bar')!;
@@ -321,15 +338,42 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
     targetOptions.append(option);
   }
 
-  const labels = new Map(TARGET_OBJECTS.map((target) => {
-    const label = document.createElement('span');
-    label.className = 'body-label';
-    label.textContent = target.name;
-    label.hidden = true;
-    bodyLabels.append(label);
-    return [target.id, label];
-  }));
+  const labels: BodyLabel[] = TARGET_OBJECTS.map((target) => {
+    const element = document.createElement('span');
+    element.className = 'body-label';
+    element.textContent = target.name;
+    element.hidden = true;
+    bodyLabels.append(element);
+    return { targetId: target.id, element, shown: false, translate: '', leftAligned: false, distance: 0, x: 0, y: 0 };
+  });
+  const visibleLabels: BodyLabel[] = [];
   const projectedPosition = new THREE.Vector3();
+  const localTargetDirection = new THREE.Vector3();
+  const inverseCameraRotation = new THREE.Quaternion();
+
+  let viewfinderBounds = viewfinder.getBoundingClientRect();
+  const refreshViewfinderBounds = (): void => {
+    viewfinderBounds = viewfinder.getBoundingClientRect();
+  };
+  new ResizeObserver(refreshViewfinderBounds).observe(viewfinder);
+  window.addEventListener('resize', refreshViewfinderBounds);
+
+  const updateBodyLabel = (label: BodyLabel): void => {
+    const { element } = label;
+    if (element.hidden === label.shown) element.hidden = !label.shown;
+    if (!label.shown) return;
+
+    const translate = `${(label.x + 1) * window.innerWidth / 2}px ${(1 - label.y) * window.innerHeight / 2}px`;
+    if (translate !== label.translate) {
+      label.translate = translate;
+      element.style.translate = translate;
+    }
+    const leftAligned = label.x > 0.8;
+    if (leftAligned !== label.leftAligned) {
+      label.leftAligned = leftAligned;
+      element.classList.toggle('label-left', leftAligned);
+    }
+  };
 
   slider.addEventListener('input', onSliderInput);
   document.querySelectorAll<HTMLButtonElement>('.time-shortcuts button').forEach((button) => {
@@ -424,13 +468,11 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
     },
     updateBodyLabels: (space) => {
       space.camera.updateMatrixWorld();
-      const visible = TARGET_OBJECTS.flatMap((target) => {
-        const mesh = target.id === 'sun' ? space.sun : space.bodyMeshes.get(target.id);
-        const label = labels.get(target.id)!;
-        label.hidden = true;
-        if (!mesh) return [];
+      visibleLabels.length = 0;
+      for (const label of labels) {
+        const mesh = label.targetId === 'sun' ? space.sun : space.bodyMeshes.get(label.targetId);
+        if (!mesh) continue;
 
-        const distance = space.camera.position.distanceToSquared(mesh.position);
         projectedPosition.copy(mesh.position).project(space.camera);
         if (
           !Number.isFinite(projectedPosition.x) || !Number.isFinite(projectedPosition.y)
@@ -438,18 +480,20 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
           || projectedPosition.x < -1 || projectedPosition.x > 1
           || projectedPosition.y < -1 || projectedPosition.y > 1
           || projectedPosition.z < -1 || projectedPosition.z > 1
-        ) return [];
+        ) continue;
 
-        return [{ label, distance, x: projectedPosition.x, y: projectedPosition.y }];
-      });
-
-      visible.sort((a, b) => a.distance - b.distance);
-      for (const { label, x, y } of visible.slice(0, 10)) {
-        label.style.left = `${(x + 1) * 50}%`;
-        label.style.top = `${(1 - y) * 50}%`;
-        label.classList.toggle('label-left', x > 0.8);
-        label.hidden = false;
+        label.distance = space.camera.position.distanceToSquared(mesh.position);
+        label.x = projectedPosition.x;
+        label.y = projectedPosition.y;
+        visibleLabels.push(label);
       }
+
+      visibleLabels.sort((a, b) => a.distance - b.distance);
+      for (const label of labels) label.shown = false;
+      for (let i = 0; i < Math.min(visibleLabels.length, MAX_VISIBLE_LABELS); i += 1) {
+        visibleLabels[i].shown = true;
+      }
+      for (const label of labels) updateBodyLabel(label);
     },
     updateTelemetry: (telemetry) => {
       speedValue.textContent = jumping ? '—' : telemetry.speedKmPerSecond.toFixed(1);
@@ -464,20 +508,22 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
     },
     updateTargetGuide: (target, camera) => {
       if (!target) {
-        targetDistance.textContent = 'NINCS CÉL';
+        setText(targetDistance, 'NINCS CÉL');
         targetGuide.classList.add('hidden');
         return;
       }
 
       const distance = `${formatDistance(target.distanceKm)} km`;
-      targetDistance.textContent = distance;
-      targetGuideName.textContent = target.name;
-      targetGuideDistance.textContent = distance;
+      setText(targetDistance, distance);
+      setText(targetGuideName, target.name);
+      setText(targetGuideDistance, distance);
 
-      const bounds = viewfinder.getBoundingClientRect();
+      const bounds = viewfinderBounds;
       const centerX = bounds.left + bounds.width / 2;
       const centerY = bounds.top + bounds.height / 2;
-      const localDirection = target.direction.clone().applyQuaternion(camera.quaternion.clone().invert());
+      const localDirection = localTargetDirection
+        .copy(target.direction)
+        .applyQuaternion(inverseCameraRotation.copy(camera.quaternion).invert());
       const inFront = localDirection.z < -1e-5;
       const depth = Math.max(-localDirection.z, 1e-5);
       const halfFovTangent = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
@@ -514,8 +560,7 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
         y = centerY + bearingY * scale;
       }
 
-      targetGuide.style.left = `${x}px`;
-      targetGuide.style.top = `${y}px`;
+      targetGuide.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
       targetGuideArrow.style.transform = `rotate(${Math.atan2(bearingY, bearingX) * 180 / Math.PI}deg)`;
       targetGuide.classList.toggle('is-visible-target', isVisible);
       targetGuide.classList.toggle('label-left', x > bounds.right - 120);

@@ -86,12 +86,13 @@ export function advanceSimulation(
 
   for (let i = 0; i < steps; i += 1) {
     updateCelestialPositions(state, state.elapsedSeconds + i * step);
-    const acceleration = calculateGravity(state.shipPosition, state.bodyPositions);
+    const acceleration = calculateGravity(state.shipPosition, state.bodyPositions, gravityScratch);
     if (input.thrustDirection.lengthSq() > 0) {
       acceleration.addScaledVector(input.thrustDirection, 0.018 * (input.boost ? 4 : 1));
     }
-    if (input.brake && state.shipVelocity.lengthSq() > 0) {
-      acceleration.addScaledVector(state.shipVelocity.clone().normalize(), -0.035);
+    const speed = state.shipVelocity.length();
+    if (input.brake && speed > 0) {
+      acceleration.addScaledVector(state.shipVelocity, -0.035 / speed);
     }
 
     state.shipVelocity.addScaledVector(acceleration, step);
@@ -198,32 +199,41 @@ export function getJumpDurationMs(distanceKm: number): number {
     + distanceProgress * (MAX_JUMP_DURATION_MS - MIN_JUMP_DURATION_MS);
 }
 
+const gravityScratch = new THREE.Vector3();
+const bodyOffsetScratch = new THREE.Vector3();
+
+function getBodyPosition(state: SimulationState, bodyId: string): THREE.Vector3 {
+  let position = state.bodyPositions.get(bodyId);
+  if (!position) {
+    position = new THREE.Vector3();
+    state.bodyPositions.set(bodyId, position);
+  }
+  return position;
+}
+
 function updateCelestialPositions(state: SimulationState, time: number): void {
   for (const body of PLANETS) {
-    state.bodyPositions.set(body.id, positionForOrbit(body, time));
+    setOrbitPosition(getBodyPosition(state, body.id), body, time);
   }
 
   const earthPosition = state.bodyPositions.get('earth')!;
-  state.bodyPositions.set(
-    MOON.id,
-    earthPosition.clone().add(getMoonOrbitOffset(time)),
-  );
+  getMoonOrbitOffset(time, getBodyPosition(state, MOON.id)).add(earthPosition);
 }
 
-export function getMoonOrbitOffset(time: number): THREE.Vector3 {
+export function getMoonOrbitOffset(time: number, target = new THREE.Vector3()): THREE.Vector3 {
   const angle = MOON.phase + ((Math.PI * 2) / (MOON.periodDays * 86_400)) * time;
-  return new THREE.Vector3(
+  return target.set(
     Math.cos(angle) * 384_400,
     Math.sin(angle * 0.44) * 18_000,
     Math.sin(angle) * 384_400,
   );
 }
 
-function positionForOrbit(body: CelestialBody, time: number): THREE.Vector3 {
+function setOrbitPosition(target: THREE.Vector3, body: CelestialBody, time: number): void {
   const distance = body.orbitAU * AU_KM;
   const angularSpeed = (Math.PI * 2) / (body.periodDays * 86_400);
   const angle = body.phase + angularSpeed * time;
-  return new THREE.Vector3(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
+  target.set(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
 }
 
 function getOrbitalVelocity(body: CelestialBody, time: number): THREE.Vector3 {
@@ -248,15 +258,15 @@ function getOrbitalVelocity(body: CelestialBody, time: number): THREE.Vector3 {
 function calculateGravity(
   position: THREE.Vector3,
   bodyPositions: Map<string, THREE.Vector3>,
+  acceleration: THREE.Vector3,
 ): THREE.Vector3 {
-  const acceleration = new THREE.Vector3();
   const sunDistance = Math.max(position.length(), 100_000);
-  acceleration.addScaledVector(position, -SUN_MU / sunDistance ** 3);
+  acceleration.copy(position).multiplyScalar(-SUN_MU / sunDistance ** 3);
 
   for (const body of ALL_BODIES) {
     const bodyPosition = bodyPositions.get(body.id);
     if (!bodyPosition) continue;
-    const delta = bodyPosition.clone().sub(position);
+    const delta = bodyOffsetScratch.subVectors(bodyPosition, position);
     const distance = Math.max(delta.length(), body.radiusKm + 100);
     acceleration.addScaledVector(delta, (G_KM * body.mu) / distance ** 3);
   }
@@ -267,7 +277,7 @@ function resolveCollisions(state: SimulationState): void {
   for (const body of ALL_BODIES) {
     const bodyPosition = state.bodyPositions.get(body.id);
     if (!bodyPosition) continue;
-    const offset = state.shipPosition.clone().sub(bodyPosition);
+    const offset = bodyOffsetScratch.subVectors(state.shipPosition, bodyPosition);
     const minimumDistance = body.radiusKm + 5;
     if (offset.lengthSq() >= minimumDistance ** 2) continue;
 

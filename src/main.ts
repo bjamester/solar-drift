@@ -138,6 +138,10 @@ const controls = createFlightControls(space.camera, canvas, {
 });
 
 const motionMeter = createMotionMeter(simulation.shipVelocity, space.camera.quaternion);
+const thrustScratch = new THREE.Vector3();
+const inverseCameraRotationScratch = new THREE.Quaternion();
+const jumpLookTargetScratch = new THREE.Vector3();
+const jumpTargetRotationScratch = new THREE.Quaternion();
 let lastFrame = performance.now();
 let previousSimulationTime = simulation.elapsedSeconds;
 let uiUpdateElapsed = 0;
@@ -150,13 +154,14 @@ function animate(now: number): void {
 
   const activeJump = jumpTransition;
   const input = controls.getInput();
-  const thrust = new THREE.Vector3();
+  const thrust = thrustScratch.set(0, 0, 0);
   if (!activeJump && !simulation.paused) {
     thrust.copy(input.thrustDirection).multiplyScalar(0.018 * (input.boost ? 4 : 1));
-    if (input.brake && simulation.shipVelocity.lengthSq() > 0) {
-      thrust.addScaledVector(simulation.shipVelocity.clone().normalize(), -0.035);
+    const speed = simulation.shipVelocity.length();
+    if (input.brake && speed > 0) {
+      thrust.addScaledVector(simulation.shipVelocity, -0.035 / speed);
     }
-    thrust.applyQuaternion(space.camera.quaternion.clone().invert());
+    thrust.applyQuaternion(inverseCameraRotationScratch.copy(space.camera.quaternion).invert());
   }
   shipView.update(thrust, input.boost, now);
   sounds.setEngine(!document.hidden && thrust.lengthSq() > 0, input.boost);
@@ -181,10 +186,10 @@ function animate(now: number): void {
 
   space.camera.position.copy(simulation.shipPosition).divideScalar(KM_PER_UNIT);
   if (activeJump) {
-    space.camera.lookAt(activeJump.destination.targetPosition.clone().divideScalar(KM_PER_UNIT));
+    space.camera.lookAt(jumpLookTargetScratch.copy(activeJump.destination.targetPosition).divideScalar(KM_PER_UNIT));
     const turnProgress = Math.min((now - activeJump.startedAt) / JUMP_TURN_DURATION_MS, 1);
     const easedTurn = smootherStep(turnProgress);
-    const targetRotation = space.camera.quaternion.clone();
+    const targetRotation = jumpTargetRotationScratch.copy(space.camera.quaternion);
     space.camera.quaternion.copy(activeJump.startRotation).slerp(targetRotation, easedTurn);
   } else if (centerTransition) {
     const target = getTargetTelemetry(simulation, centerTransition.targetId);
