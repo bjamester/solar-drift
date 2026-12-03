@@ -24,6 +24,7 @@ export type Dashboard = {
   updateTargetGuide: (target: TargetTelemetry | null, camera: THREE.PerspectiveCamera) => void;
   updateBodyLabels: (space: SpaceScene) => void;
   setTimeScale: (index: number) => void;
+  selectTarget: (targetId: string | null) => void;
   setPaused: (paused: boolean) => void;
   setPointerLocked: (locked: boolean) => void;
   setExternalView: (external: boolean) => void;
@@ -568,6 +569,7 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
       targetGuide.classList.remove('hidden');
     },
     setTimeScale,
+    selectTarget,
     setPaused: (value) => {
       paused = value;
       pauseButton.classList.toggle('is-paused', paused);

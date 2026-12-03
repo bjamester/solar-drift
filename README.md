@@ -1,6 +1,6 @@
 # Solar Drift
 
-Statikusan hosztolható, böngészőben futó 3D Naprendszer-szimulátor. A bolygók helyben tárolt képi textúrákat kapnak, a Nap és a Hold textúrája procedurálisan készül; a megjelenítés Three.js-szel történik.
+Statikusan hosztolható, böngészőben futó 3D Naprendszer-szimulátor. A bolygók, a Nap és a Hold helyben tárolt képi textúrákat kapnak (betöltésig procedurális tartaléktextúrával); a megjelenítés Three.js-szel történik.
 
 ## Textúrák forrása
 
@@ -64,5 +64,7 @@ Az űrhajó és a pilótafülke a csillagászati lépték miatt külön, kamerá
 - `src/controls/`: billentyűzetes és egérvezérlés.
 - `src/ui/`: telemetria, idővezérlés és súgó.
 - `src/ui/bodyInfoData.ts`: az égitestek magyar ismertetői és forrásai.
+
+A részletes fejlesztői dokumentáció a [`docs/`](docs/README.md) mappában található.
 
 A szimuláció nem kezel DOM-elemeket vagy Three.js-mesh-eket: az állapotot a jelenet jeleníti meg, a kezelőfelület pedig ezt az állapotot olvassa és a vezérlést továbbítja.

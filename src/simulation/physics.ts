@@ -3,7 +3,7 @@ import { ALL_BODIES, MOON, PLANETS, TARGET_OBJECTS } from './bodies';
 import type { CelestialBody } from './bodies';
 import {
   AU_KM,
-  G_KM,
+  INITIAL_EARTH_DISTANCE_KM,
   MAX_JUMP_DURATION_MS,
   MIN_JUMP_DURATION_MS,
   SUN_MU,
@@ -61,9 +61,12 @@ export function createSimulation(): SimulationState {
     thrusting: false,
   };
   updateCelestialPositions(state, 0);
-  const earthPosition = state.bodyPositions.get('earth')!;
-  state.shipPosition.copy(earthPosition).add(new THREE.Vector3(0, 70_711, 70_711));
-  state.shipVelocity.set(0, 0, Math.sqrt(SUN_MU / AU_KM));
+  const earth = PLANETS.find((planet) => planet.id === 'earth')!;
+  const earthOffset = new THREE.Vector3(0, 1, 1).setLength(INITIAL_EARTH_DISTANCE_KM);
+  const circularOrbitSpeed = Math.sqrt(earth.mu / INITIAL_EARTH_DISTANCE_KM);
+  state.shipPosition.copy(state.bodyPositions.get(earth.id)!).add(earthOffset);
+  state.shipVelocity.copy(getOrbitalVelocity(earth, 0))
+    .addScaledVector(getOrbitTangent(earthOffset.normalize()), circularOrbitSpeed);
   return state;
 }
 
@@ -175,10 +178,7 @@ export function getJumpDestination(state: SimulationState, targetId: string): Ju
     : 10_000_000;
   const shipPosition = targetPosition.clone().addScaledVector(radialDirection, approachDistance);
 
-  const orbitNormal = Math.abs(radialDirection.y) > 0.95
-    ? new THREE.Vector3(1, 0, 0)
-    : new THREE.Vector3(0, 1, 0);
-  const tangent = new THREE.Vector3().crossVectors(orbitNormal, radialDirection).normalize();
+  const tangent = getOrbitTangent(radialDirection);
   const gravitationalParameter = targetBody?.mu ?? SUN_MU;
   const localOrbitSpeed = Math.min(Math.sqrt(gravitationalParameter / approachDistance), 100);
   const targetVelocity = targetBody ? getOrbitalVelocity(targetBody, state.elapsedSeconds) : new THREE.Vector3();
@@ -201,6 +201,13 @@ export function getJumpDurationMs(distanceKm: number): number {
 
 const gravityScratch = new THREE.Vector3();
 const bodyOffsetScratch = new THREE.Vector3();
+
+function getOrbitTangent(radialDirection: THREE.Vector3): THREE.Vector3 {
+  const orbitNormal = Math.abs(radialDirection.y) > 0.95
+    ? new THREE.Vector3(1, 0, 0)
+    : new THREE.Vector3(0, 1, 0);
+  return new THREE.Vector3().crossVectors(orbitNormal, radialDirection).normalize();
+}
 
 function getBodyPosition(state: SimulationState, bodyId: string): THREE.Vector3 {
   let position = state.bodyPositions.get(bodyId);
@@ -268,7 +275,7 @@ function calculateGravity(
     if (!bodyPosition) continue;
     const delta = bodyOffsetScratch.subVectors(bodyPosition, position);
     const distance = Math.max(delta.length(), body.radiusKm + 100);
-    acceleration.addScaledVector(delta, (G_KM * body.mu) / distance ** 3);
+    acceleration.addScaledVector(delta, body.mu / distance ** 3);
   }
   return acceleration;
 }

@@ -76,6 +76,40 @@ test('target velocities match the simulated motion, including the Moon and Sun',
   }
 });
 
+test('the ship starts 80 000 km from Earth', () => {
+  const state = physics.createSimulation();
+  const distance = state.shipPosition.distanceTo(state.bodyPositions.get('earth'));
+  assert.ok(Math.abs(distance - 80_000) < 1e-6);
+});
+
+test('the ship starts on a stable circular orbit around Earth', () => {
+  const state = physics.createSimulation();
+  state.timeScaleIndex = 4;
+  const input = { thrustDirection: new THREE.Vector3(), boost: false, brake: false };
+  const distances = [];
+  for (let i = 0; i < 4000; i += 1) {
+    physics.advanceSimulation(state, 0.05, input);
+    distances.push(state.shipPosition.distanceTo(state.bodyPositions.get('earth')));
+  }
+  assert.ok(Math.min(...distances) > 75_000);
+  assert.ok(Math.max(...distances) < 85_000);
+});
+
+test('planetary gravity pulls the ship with the real gravitational parameter', () => {
+  const state = physics.createSimulation();
+  const earth = state.bodyPositions.get('earth');
+  const distanceKm = 10_000;
+  state.shipPosition.copy(earth).add(new THREE.Vector3(distanceKm, 0, 0));
+  state.shipVelocity.copy(physics.getTargetVelocity(state, 'earth'));
+  const initialVelocity = state.shipVelocity.clone();
+
+  physics.advanceSimulation(state, 10, { thrustDirection: new THREE.Vector3(), boost: false, brake: false });
+
+  const pull = -state.shipVelocity.clone().sub(initialVelocity).x / 10;
+  const expected = PLANETS.find((body) => body.id === 'earth').mu / distanceKm ** 2;
+  assert.ok(Math.abs(pull - expected) / expected < 0.02);
+});
+
 test('orbit highlighting follows the selected planet or the Moon around Earth', () => {
   const orbitLines = new Map(PLANETS.map((body) => [
     body.id,

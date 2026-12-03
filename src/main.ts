@@ -268,8 +268,9 @@ window.addEventListener('beforeunload', () => {
   space.renderer.dispose();
 });
 
-dashboard.updateTelemetry(getTelemetry(simulation));
-dashboard.updateTargetGuide(null, space.camera);
+dashboard.selectTarget('earth');
+dashboard.updateTelemetry(getTelemetry(simulation, selectedTargetId));
+dashboard.updateTargetGuide(getTargetTelemetry(simulation, selectedTargetId), space.camera);
 requestAnimationFrame((now) => {
   lastFrame = now;
   animate(now);
