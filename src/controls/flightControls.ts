@@ -19,6 +19,8 @@ export function createFlightControls(
   callbacks: FlightControlCallbacks,
 ): FlightControls {
   const keys = new Set<string>();
+  // Frame-local result: callers retaining input must copy it.
+  const input: FlightInput = { thrustDirection: new THREE.Vector3(), boost: false, brake: false };
   let pointerLocked = false;
   let dragging = false;
   let lastMouseX = 0;
@@ -87,23 +89,17 @@ export function createFlightControls(
 
   return {
     getInput: () => {
-      const direction = new THREE.Vector3();
-      const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
-      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
-      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
-      if (keys.has('KeyW')) direction.add(forward);
-      if (keys.has('KeyS')) direction.sub(forward);
-      if (keys.has('KeyD')) direction.add(right);
-      if (keys.has('KeyA')) direction.sub(right);
-      if (keys.has('Space')) direction.add(up);
-      if (keys.has('ControlLeft') || keys.has('ControlRight')) direction.sub(up);
+      const direction = input.thrustDirection.set(
+        Number(keys.has('KeyD')) - Number(keys.has('KeyA')),
+        Number(keys.has('Space')) - Number(keys.has('ControlLeft') || keys.has('ControlRight')),
+        Number(keys.has('KeyS')) - Number(keys.has('KeyW')),
+      );
+      direction.applyQuaternion(camera.quaternion);
       if (direction.lengthSq() > 0) direction.normalize();
 
-      return {
-        thrustDirection: direction,
-        boost: keys.has('ShiftLeft') || keys.has('ShiftRight'),
-        brake: keys.has('KeyX'),
-      };
+      input.boost = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      input.brake = keys.has('KeyX');
+      return input;
     },
     isPointerLocked: () => pointerLocked,
     dispose: () => {

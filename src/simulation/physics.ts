@@ -134,21 +134,20 @@ export function getTelemetry(state: SimulationState, targetId: string | null = n
 export function getTargetTelemetry(
   state: SimulationState,
   targetId: string | null,
+  result: TargetTelemetry = { id: '', name: '', distanceKm: 0, direction: new THREE.Vector3() },
 ): TargetTelemetry | null {
   if (!targetId) return null;
   const target = TARGET_OBJECTS.find((item) => item.id === targetId);
   const targetPosition = targetId === 'sun'
-    ? new THREE.Vector3()
+    ? sunPosition
     : state.bodyPositions.get(targetId);
   if (!target || !targetPosition) return null;
 
-  const direction = targetPosition.clone().sub(state.shipPosition);
-  return {
-    id: target.id,
-    name: target.name,
-    distanceKm: direction.length(),
-    direction,
-  };
+  result.direction.subVectors(targetPosition, state.shipPosition);
+  result.id = target.id;
+  result.name = target.name;
+  result.distanceKm = result.direction.length();
+  return result;
 }
 
 export function getTargetVelocity(state: SimulationState, targetId: string): THREE.Vector3 | null {
@@ -201,6 +200,7 @@ export function getJumpDurationMs(distanceKm: number): number {
 
 const gravityScratch = new THREE.Vector3();
 const bodyOffsetScratch = new THREE.Vector3();
+const sunPosition = new THREE.Vector3();
 
 function getOrbitTangent(radialDirection: THREE.Vector3): THREE.Vector3 {
   const orbitNormal = Math.abs(radialDirection.y) > 0.95

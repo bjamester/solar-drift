@@ -8,6 +8,8 @@ export type MotionReading = {
 export function createMotionMeter(initialVelocity: THREE.Vector3, initialRotation: THREE.Quaternion) {
   const previousVelocity = initialVelocity.clone();
   const previousRotation = initialRotation.clone();
+  const inverseRotation = new THREE.Quaternion();
+  const change = new THREE.Quaternion();
 
   return {
     sample: (
@@ -16,15 +18,17 @@ export function createMotionMeter(initialVelocity: THREE.Vector3, initialRotatio
       realDelta: number,
       simulationDelta: number,
       jumping: boolean,
+      target: MotionReading = { acceleration: new THREE.Vector3(), angularVelocity: new THREE.Vector3() },
     ): MotionReading => {
-      const acceleration = new THREE.Vector3();
-      const angularVelocity = new THREE.Vector3();
+      const { acceleration, angularVelocity } = target;
+      acceleration.set(0, 0, 0);
+      angularVelocity.set(0, 0, 0);
       if (realDelta > 0 && realDelta <= 0.25) {
-        const velocityDelta = new THREE.Vector3().subVectors(velocity, previousVelocity);
         const velocityTime = jumping || simulationDelta <= 0 ? realDelta : simulationDelta;
-        acceleration.copy(velocityDelta).divideScalar(velocityTime).applyQuaternion(rotation.clone().invert());
+        acceleration.subVectors(velocity, previousVelocity).divideScalar(velocityTime)
+          .applyQuaternion(inverseRotation.copy(rotation).invert());
 
-        const change = previousRotation.clone().invert().multiply(rotation).normalize();
+        change.copy(previousRotation).invert().multiply(rotation).normalize();
         if (change.w < 0) change.set(-change.x, -change.y, -change.z, -change.w);
         const axisLength = Math.hypot(change.x, change.y, change.z);
         if (axisLength > 1e-10) {
@@ -34,7 +38,7 @@ export function createMotionMeter(initialVelocity: THREE.Vector3, initialRotatio
       }
       previousVelocity.copy(velocity);
       previousRotation.copy(rotation);
-      return { acceleration, angularVelocity };
+      return target;
     },
   };
 }

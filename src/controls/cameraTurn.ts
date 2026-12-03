@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 
+const lookMatrix = new THREE.Matrix4();
+const lookTarget = new THREE.Vector3();
+const targetRotation = new THREE.Quaternion();
+
 export function smootherStep(progress: number): number {
   return progress ** 3 * (progress * (progress * 6 - 15) + 10);
 }
@@ -11,9 +15,8 @@ export function turnCameraTowards(
   progress: number,
 ): boolean {
   if (direction.lengthSq() < 1e-12) return false;
-  const targetRotation = new THREE.Quaternion().setFromRotationMatrix(
-    new THREE.Matrix4().lookAt(camera.position, camera.position.clone().add(direction), camera.up),
-  );
+  lookTarget.copy(camera.position).add(direction);
+  targetRotation.setFromRotationMatrix(lookMatrix.lookAt(camera.position, lookTarget, camera.up));
   camera.quaternion.copy(startRotation).slerp(targetRotation, smootherStep(THREE.MathUtils.clamp(progress, 0, 1)));
   return true;
 }

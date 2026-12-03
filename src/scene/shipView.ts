@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeStaticMeshes } from './mergeStaticMeshes';
 
 type Thruster = {
   direction: THREE.Vector3;
@@ -59,20 +60,23 @@ export function createShipView(aspect: number): ShipView {
     fin.rotation.z = side * -0.18;
   }
   addBox(ship, [0.15, 0.08, 1.1], [0, 0.37, 0.6], trim);
+  mergeStaticMeshes(ship);
 
   const thrusters: Thruster[] = [];
+  const outerFlameMaterial = new THREE.MeshBasicMaterial({ color: '#3bbcff', transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false });
+  const innerFlameMaterial = new THREE.MeshBasicMaterial({ color: '#dcffff', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false });
   const addThruster = (position: [number, number, number], exhaust: THREE.Vector3, size: number): void => {
     const flames = new THREE.Group();
     flames.position.set(...position);
     flames.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), exhaust);
     const outer = new THREE.Mesh(
       new THREE.ConeGeometry(size, size * 4.5, 12),
-      new THREE.MeshBasicMaterial({ color: '#3bbcff', transparent: true, opacity: 0.65, blending: THREE.AdditiveBlending, depthWrite: false }),
+      outerFlameMaterial,
     );
     outer.position.y = size * 2.25;
     const inner = new THREE.Mesh(
       new THREE.ConeGeometry(size * 0.5, size * 3, 10),
-      new THREE.MeshBasicMaterial({ color: '#dcffff', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }),
+      innerFlameMaterial,
     );
     inner.position.y = size * 1.5;
     flames.add(outer, inner);
@@ -94,18 +98,23 @@ export function createShipView(aspect: number): ShipView {
     const frame = addBox(cockpit, [0.13, 3.8, 0.18], [side * 2.35, 0, -3], cockpitFrame);
     frame.rotation.z = side * -0.12;
   }
+  mergeStaticMeshes(cockpit);
   cockpit.scale.x = aspect / (16 / 9);
+  let previousExternal: boolean | undefined;
 
   return {
     render: (renderer, external) => {
       ship.visible = external;
       cockpit.visible = !external;
-      if (external) {
-        camera.position.set(0, 4.2, 10.5);
-        camera.lookAt(0, 0, -0.5);
-      } else {
-        camera.position.set(0, 0, 0);
-        camera.lookAt(0, 0, -1);
+      if (external !== previousExternal) {
+        if (external) {
+          camera.position.set(0, 4.2, 10.5);
+          camera.lookAt(0, 0, -0.5);
+        } else {
+          camera.position.set(0, 0, 0);
+          camera.lookAt(0, 0, -1);
+        }
+        previousExternal = external;
       }
       renderer.clearDepth();
       const autoClear = renderer.autoClear;

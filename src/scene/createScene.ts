@@ -45,6 +45,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
     }),
   );
   loadPlanetTexture('sun', anisotropy, (texture) => {
+    (sun.material as THREE.MeshBasicMaterial).map?.dispose();
     (sun.material as THREE.MeshBasicMaterial).map = texture;
     (sun.material as THREE.MeshBasicMaterial).needsUpdate = true;
   });

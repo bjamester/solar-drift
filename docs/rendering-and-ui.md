@@ -78,6 +78,15 @@ A `createDashboard(callbacks)` egyszer köti be az eseménykezelőket, és egy `
 
 **Formázás**: számok `hu-HU` lokalizációval (`Intl.NumberFormat`, kompakt jelölés a gyorsulásnál), a felület szövegei magyarul vannak.
 
+### Minőségmegőrző teljesítmény-optimalizálások
+
+- A textúrák felbontása, anizotrópiája, a DPR-korlát, az MSAA, a PBR-anyagok és az égitestgeometriák változatlanok. A Föld felszíne, felhőrétege és légköre nem egyszerűsödik.
+- A procedurális fallback továbbra is ugyanazt az 512×256-os képet állítja elő; a színobjektumok újrahasznosulnak, a csak az általános ágban szükséges zaj csak ott számolódik.
+- A statikus hajótest anyagonként összevont geometriákat használ (13 helyett 4 mesh), a cockpit 2 helyett 1 mesh. A transzformációk, normálok és UV-k a geometriába vannak sütve; a mozgó hajtóműlángok külön maradnak, közös anyagokkal.
+- A `getInput()` eredménye képkockánként újrahasznosul, megtartáshoz másolat kell. A `sample(..., target)` és `getTargetTelemetry(..., result)` opcionális kimeneti objektummal allokációmentesen használható; nélküle továbbra is önálló pillanatképet adnak.
+- A HUD továbbra is minden képkockán mozog. A számformázó megosztott, a stílus- és szövegírások változásellenőrzöttek, a telemetria nem építi újra a távolság HTML-jét. A mozgásmérő transzformációval mozgatja a pontokat, nem `left/top` átírásával.
+- A Nap lecserélt fallback textúrája felszabadul. A kétlépcsős világ/hajó renderelés és a fizikai modell változatlan.
+
 ### Égitest-ismertetők ([`ui/bodyInfoData.ts`](../src/ui/bodyInfoData.ts))
 
 `BODY_INFO: Record<string, BodyInfo>` – a kulcs a célpont `id`-ja. Egy bejegyzés: `description`, `diameter`, `mass`, `temperature`, `composition`, `atmosphere`, `sunDistance`, `orbit`, `additional`, valamint legalább egy `sources` (`label`, `url`). A [`tests/body-info.test.mjs`](../tests/body-info.test.mjs) ellenőrzi, hogy minden választható célpontnak teljes, forrásokkal ellátott bejegyzése van.

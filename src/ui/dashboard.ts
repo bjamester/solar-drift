@@ -47,9 +47,14 @@ type BodyLabel = {
 };
 
 const MAX_VISIBLE_LABELS = 10;
+const distanceFormatter = new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 0 });
 
 function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text;
+}
+
+function setStyle(element: HTMLElement, property: 'transform' | 'translate' | 'width', value: string): void {
+  if (element.style[property] !== value) element.style[property] = value;
 }
 
 export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
@@ -57,6 +62,10 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
   const speedBar = document.querySelector<HTMLElement>('#speed-bar')!;
   const nearestName = document.querySelector<HTMLElement>('#nearest-name')!;
   const nearestDistance = document.querySelector<HTMLElement>('#nearest-distance')!;
+  const nearestDistanceText = document.createTextNode('');
+  const distanceUnit = document.createElement('small');
+  distanceUnit.textContent = 'km';
+  nearestDistance.replaceChildren(nearestDistanceText, distanceUnit);
   const thrustState = document.querySelector<HTMLElement>('#thrust-state')!;
   const elapsedTime = document.querySelector<HTMLElement>('#elapsed-time')!;
   const coordinates = document.querySelector<HTMLElement>('#coordinates')!;
@@ -456,13 +465,13 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
     updateMotionMeter: ({ acceleration, angularVelocity }) => {
       const magnitude = acceleration.length();
       const linearScale = 38 / (0.018 + magnitude);
-      accelerationDot.style.left = `${50 + acceleration.x * linearScale}%`;
-      accelerationDot.style.top = `${50 + acceleration.z * linearScale}%`;
+      // translate percentages refer to the dial through cqw (see .motion-meter-dial).
+      setStyle(accelerationDot, 'translate', `${acceleration.x * linearScale}cqw ${acceleration.z * linearScale}cqw`);
       const turnSpeed = angularVelocity.length();
       const turnScale = 38 / (2 + turnSpeed);
-      turnDot.hidden = turnSpeed < 0.01;
-      turnDot.style.left = `${50 - angularVelocity.y * turnScale}%`;
-      turnDot.style.top = `${50 - angularVelocity.x * turnScale}%`;
+      const hideTurn = turnSpeed < 0.01;
+      if (turnDot.hidden !== hideTurn) turnDot.hidden = hideTurn;
+      setStyle(turnDot, 'translate', `${-angularVelocity.y * turnScale}cqw ${-angularVelocity.x * turnScale}cqw`);
       const value = magnitude * 1000;
       const label = `${value < 1000 ? value.toFixed(1).replace('.', ',') : compactNumber.format(value)} m/s²`;
       if (accelerationValue.textContent !== label) accelerationValue.textContent = label;
@@ -497,15 +506,16 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
       for (const label of labels) updateBodyLabel(label);
     },
     updateTelemetry: (telemetry) => {
-      speedValue.textContent = jumping ? '—' : telemetry.speedKmPerSecond.toFixed(1);
-      speedBar.style.width = jumping ? '0%' : `${Math.min(100, (telemetry.speedKmPerSecond / 80) * 100)}%`;
-      nearestName.textContent = telemetry.nearestBodyName;
-      nearestDistance.innerHTML = `${formatDistance(telemetry.nearestDistanceKm)} <small>km</small>`;
-      thrustState.textContent = jumping ? 'UGRÁS' : telemetry.thrusting ? 'AKTÍV' : 'KÉSZENLÉT';
+      setText(speedValue, jumping ? '—' : telemetry.speedKmPerSecond.toFixed(1));
+      setStyle(speedBar, 'width', jumping ? '0%' : `${Math.min(100, (telemetry.speedKmPerSecond / 80) * 100)}%`);
+      setText(nearestName, telemetry.nearestBodyName);
+      const distance = `${formatDistance(telemetry.nearestDistanceKm)} `;
+      if (nearestDistanceText.data !== distance) nearestDistanceText.data = distance;
+      setText(thrustState, jumping ? 'UGRÁS' : telemetry.thrusting ? 'AKTÍV' : 'KÉSZENLÉT');
       thrustState.classList.toggle('muted-value', !jumping && !telemetry.thrusting);
-      coordinates.textContent = `${telemetry.distanceAU.toFixed(2)} AU  ·  Ekliptika`;
-      elapsedTime.textContent = formatElapsed(telemetry.elapsedSeconds);
-      simDate.textContent = `NAP ${String(Math.floor(telemetry.elapsedSeconds / 86_400) + 1).padStart(3, '0')}`;
+      setText(coordinates, `${telemetry.distanceAU.toFixed(2)} AU  ·  Ekliptika`);
+      setText(elapsedTime, formatElapsed(telemetry.elapsedSeconds));
+      setText(simDate, `NAP ${String(Math.floor(telemetry.elapsedSeconds / 86_400) + 1).padStart(3, '0')}`);
     },
     updateTargetGuide: (target, camera) => {
       if (!target) {
@@ -561,8 +571,8 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
         y = centerY + bearingY * scale;
       }
 
-      targetGuide.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
-      targetGuideArrow.style.transform = `rotate(${Math.atan2(bearingY, bearingX) * 180 / Math.PI}deg)`;
+      setStyle(targetGuide, 'transform', `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`);
+      setStyle(targetGuideArrow, 'transform', `rotate(${Math.atan2(bearingY, bearingX) * 180 / Math.PI}deg)`);
       targetGuide.classList.toggle('is-visible-target', isVisible);
       targetGuide.classList.toggle('label-left', x > bounds.right - 120);
       targetGuide.classList.toggle('label-up', y > bounds.bottom - 48);
@@ -620,8 +630,8 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
     },
     updateJumpProgress: (progress) => {
       const percent = Math.round(progress * 100);
-      jumpProgress.style.width = `${percent}%`;
-      jumpProgressLabel.textContent = `${percent}%`;
+      setStyle(jumpProgress, 'width', `${percent}%`);
+      setText(jumpProgressLabel, `${percent}%`);
     },
     showDragFallback: () => {
       sceneHintText.textContent = 'HÚZD AZ EGÉR A FORDULÁSHOZ';
@@ -630,7 +640,7 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
 }
 
 function formatDistance(distance: number): string {
-  return new Intl.NumberFormat('hu-HU', { maximumFractionDigits: 0 }).format(distance);
+  return distanceFormatter.format(distance);
 }
 
 function formatElapsed(seconds: number): string {

@@ -250,6 +250,7 @@ kbd { display: inline-grid; min-width: 17px; height: 17px; padding: 0 4px; place
   pointer-events: none;
 }
 .motion-meter-dial {
+  container-type: inline-size;
   position: relative; width: 70px; height: 70px; overflow: hidden; contain: layout paint style; border: 1px solid rgba(106, 227, 209, .48);
   border-radius: 50%; background: radial-gradient(circle, rgba(20, 45, 59, .8), rgba(5, 12, 24, .86));
   box-shadow: inset 0 0 14px rgba(106, 227, 209, .1), 0 0 14px rgba(32, 169, 158, .1);

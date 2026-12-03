@@ -138,6 +138,8 @@ const controls = createFlightControls(space.camera, canvas, {
 });
 
 const motionMeter = createMotionMeter(simulation.shipVelocity, space.camera.quaternion);
+const motionReading = { acceleration: new THREE.Vector3(), angularVelocity: new THREE.Vector3() };
+const targetReading = { id: '', name: '', distanceKm: 0, direction: new THREE.Vector3() };
 const thrustScratch = new THREE.Vector3();
 const inverseCameraRotationScratch = new THREE.Quaternion();
 const jumpLookTargetScratch = new THREE.Vector3();
@@ -147,7 +149,7 @@ let previousSimulationTime = simulation.elapsedSeconds;
 let uiUpdateElapsed = 0;
 
 function animate(now: number): void {
-    requestAnimationFrame(animate);
+  requestAnimationFrame(animate);
   const realDelta = (now - lastFrame) / 1000;
   const delta = Math.min(realDelta, 0.05);
   lastFrame = now;
@@ -192,7 +194,7 @@ function animate(now: number): void {
     const targetRotation = jumpTargetRotationScratch.copy(space.camera.quaternion);
     space.camera.quaternion.copy(activeJump.startRotation).slerp(targetRotation, easedTurn);
   } else if (centerTransition) {
-    const target = getTargetTelemetry(simulation, centerTransition.targetId);
+    const target = getTargetTelemetry(simulation, centerTransition.targetId, targetReading);
     const progress = (now - centerTransition.startedAt) / JUMP_TURN_DURATION_MS;
     if (!target || !turnCameraTowards(space.camera, centerTransition.startRotation, target.direction, progress)) {
       console.error(`Nem lehet a célpont felé fordulni: ${centerTransition.targetId}`);
@@ -207,6 +209,7 @@ function animate(now: number): void {
     realDelta,
     simulation.elapsedSeconds - previousSimulationTime,
     activeJump !== null,
+    motionReading,
   );
   previousSimulationTime = simulation.elapsedSeconds;
   dashboard.updateMotionMeter(motion);
@@ -214,7 +217,7 @@ function animate(now: number): void {
   syncMoonOrbit(space, simulation.bodyPositions, simulation.elapsedSeconds);
   dashboard.updateBodyLabels(space);
   dashboard.updateTargetGuide(
-    getTargetTelemetry(simulation, selectedTargetId),
+    getTargetTelemetry(simulation, selectedTargetId, targetReading),
     space.camera,
   );
   space.sun.rotation.y += delta * 0.025;
