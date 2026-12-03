@@ -105,6 +105,7 @@ export function advanceSimulation(
   }
 
   state.elapsedSeconds += simulationDelta;
+  updateCelestialPositions(state, state.elapsedSeconds);
 }
 
 export function getTelemetry(state: SimulationState, targetId: string | null = null): Telemetry {
