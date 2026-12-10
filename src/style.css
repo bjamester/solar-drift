@@ -176,6 +176,8 @@ button { color: inherit; }
 }
 .target-options[hidden] { display: none; }
 .target-option { padding: 8px 10px; border-radius: 4px; color: #d7e1f4; font-size: 12px; cursor: pointer; }
+.target-option--satellite { padding-left: 26px; }
+.target-option--satellite::before { content: '↳'; margin-right: 7px; color: rgba(106, 227, 209, .68); }
 .target-option:hover, .target-option.active { background: rgba(106, 227, 209, .14); color: var(--accent); }
 .target-option[aria-selected="true"] { color: var(--accent); }
 .target-select-wrap #target-clear {

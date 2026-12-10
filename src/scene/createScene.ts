@@ -1,9 +1,11 @@
 import * as THREE from 'three';
-import { MOON, PLANETS } from '../simulation/bodies';
+import { MOON, PLANETS, SATELLITES } from '../simulation/bodies';
 import type { CelestialBody } from '../simulation/bodies';
 import { AU_KM, KM_PER_UNIT } from '../simulation/constants';
-import { getMoonOrbitOffset } from '../simulation/physics';
+import { getSatelliteOrbitOffset } from '../simulation/physics';
 import { createPlanetTexture, createSunGlowTexture, loadPlanetTexture, loadCloudTexture } from './textures';
+
+type SatelliteOrbit = THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
 
 export type SpaceScene = {
   scene: THREE.Scene;
@@ -14,7 +16,8 @@ export type SpaceScene = {
   stars: THREE.Points;
   bodyMeshes: Map<string, THREE.Mesh>;
   orbitLines: Map<string, THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial>>;
-  moonOrbit: THREE.Line;
+  moonOrbit: SatelliteOrbit;
+  satelliteOrbits: Map<string, SatelliteOrbit>;
 };
 
 const moonOffsetScratch = new THREE.Vector3();
@@ -78,19 +81,19 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
     scene.add(mesh);
   }
 
-  const moon = createBodyMesh(MOON, anisotropy);
-  bodyMeshes.set(MOON.id, moon);
-  scene.add(moon);
+  const satelliteOrbits = new Map<string, SatelliteOrbit>();
+  for (const satellite of SATELLITES) {
+    const mesh = createBodyMesh(satellite, anisotropy);
+    bodyMeshes.set(satellite.id, mesh);
+    scene.add(mesh);
 
-  const moonOrbit = new THREE.Line(
-    new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(361 * 3), 3)),
-    new THREE.LineBasicMaterial({ color: '#6ae3d1', toneMapped: false }),
-  );
-  moonOrbit.visible = false;
-  moonOrbit.frustumCulled = false;
-  scene.add(moonOrbit);
+    const orbit = createSatelliteOrbitLine(satellite.color);
+    satelliteOrbits.set(satellite.id, orbit);
+    scene.add(orbit);
+  }
 
-  return { scene, camera, renderer, sun, sunGlow, stars, bodyMeshes, orbitLines, moonOrbit };
+  const moonOrbit = satelliteOrbits.get(MOON.id)!;
+  return { scene, camera, renderer, sun, sunGlow, stars, bodyMeshes, orbitLines, moonOrbit, satelliteOrbits };
 }
 
 export function setHighlightedOrbit(space: SpaceScene, targetId: string | null): void {
@@ -102,21 +105,33 @@ export function setHighlightedOrbit(space: SpaceScene, targetId: string | null):
     material.toneMapped = !selected;
     material.needsUpdate = true;
   }
-  space.moonOrbit.visible = targetId === MOON.id;
+  for (const satellite of SATELLITES) {
+    const orbit = space.satelliteOrbits.get(satellite.id)!;
+    const selected = satellite.id === targetId;
+    orbit.visible = selected;
+    orbit.material.color.set(selected ? '#6ae3d1' : satellite.color);
+    orbit.material.opacity = selected ? 1 : 0.24;
+  }
 }
 
 export function syncMoonOrbit(space: SpaceScene, positions: Map<string, THREE.Vector3>, time: number): void {
-  if (!space.moonOrbit.visible) return;
-  const earth = positions.get('earth');
-  if (!earth) return;
-  space.moonOrbit.position.copy(earth).divideScalar(KM_PER_UNIT);
-  const position = space.moonOrbit.geometry.getAttribute('position');
-  for (let i = 0; i <= 360; i += 1) {
-    getMoonOrbitOffset(time + (i / 360) * MOON.periodDays * 86_400, moonOffsetScratch)
-      .divideScalar(KM_PER_UNIT);
-    position.setXYZ(i, moonOffsetScratch.x, moonOffsetScratch.y, moonOffsetScratch.z);
+  for (const satellite of SATELLITES) {
+    const orbit = space.satelliteOrbits.get(satellite.id)!;
+    if (!orbit.visible) continue;
+    const parent = positions.get(satellite.parentId);
+    if (!parent) continue;
+    orbit.position.copy(parent).divideScalar(KM_PER_UNIT);
+    const position = orbit.geometry.getAttribute('position');
+    for (let i = 0; i <= 360; i += 1) {
+      getSatelliteOrbitOffset(
+        satellite,
+        time + (i / 360) * satellite.periodDays * 86_400,
+        moonOffsetScratch,
+      ).divideScalar(KM_PER_UNIT);
+      position.setXYZ(i, moonOffsetScratch.x, moonOffsetScratch.y, moonOffsetScratch.z);
+    }
+    position.needsUpdate = true;
   }
-  position.needsUpdate = true;
 }
 
 export function syncBodyMeshes(space: SpaceScene, positions: Map<string, THREE.Vector3>): void {
@@ -142,9 +157,10 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): THREE.Mesh {
     mercury: '#939393',
     venus: '#a89370',
   };
+  const textureTint = ['europa', 'ganymede', 'callisto'].includes(body.id) ? body.color : '#ffffff';
   const material = new THREE.MeshStandardMaterial({
     map: createPlanetTexture(body.texture, body.color, anisotropy),
-    color: bodyColorOverrides[body.id] ?? '#ffffff',
+    color: bodyColorOverrides[body.id] ?? textureTint,
     roughness: body.kind === 'gas' ? 0.78 : 0.92,
     metalness: 0.02,
   });
@@ -220,6 +236,20 @@ function createOrbitLine(radius: number, color: string): THREE.LineLoop<THREE.Bu
   const geometry = new THREE.BufferGeometry().setFromPoints(points);
   const material = new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.18 });
   return new THREE.LineLoop(geometry, material);
+}
+
+function createSatelliteOrbitLine(color: string): SatelliteOrbit {
+  const geometry = new THREE.BufferGeometry()
+    .setAttribute('position', new THREE.BufferAttribute(new Float32Array(361 * 3), 3));
+  const orbit = new THREE.Line(geometry, new THREE.LineBasicMaterial({
+    color,
+    transparent: true,
+    opacity: 0.24,
+    toneMapped: false,
+  }));
+  orbit.visible = false;
+  orbit.frustumCulled = false;
+  return orbit;
 }
 
 function createStarField(): THREE.Points {

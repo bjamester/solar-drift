@@ -6,6 +6,8 @@ Statikusan hosztolható, böngészőben futó 3D Naprendszer-szimulátor. A boly
 
 A bolygók 2K textúrái a [Solar System Scope](https://www.solarsystemscope.com/textures/) munkái, [Creative Commons Nevezd meg! 4.0](https://creativecommons.org/licenses/by/4.0/) licenc alatt. A letöltött képeket változtatás nélkül használjuk. A készítő leírása szerint a térképek NASA-adatokon alapulnak, de hiányos területeiken kiegészítéseket és módosított színeket tartalmazhatnak.
 
+A Jupiter Galilei-holdjainak textúrái a [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources/tree/master/Images%20and%20Textures) Voyager- és Galileo-felvételekből készült térképei. A NASA-gyűjtemény az állományokat szabadon, szerzői jogi korlátozás nélkül felhasználhatónak jelöli; a források és képadatok a [JPL térképadatbázisában](https://space.jpl.nasa.gov/tmaps/jupiter.html) találhatók.
+
 ## Indítás
 
 ```sh
@@ -37,12 +39,12 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 - A repülési adatok fejlécében lévő `››` gombbal a vezérlőpanel összecsukható; a `‹‹` gombbal újra megnyílik.
 - A látótérben a legfeljebb tíz legközelebbi égitest neve a helyén jelenik meg.
 - Kiválasztott égitest esetén a bal oldali `i` gombbal vagy az `I` billentyűvel nyitható meg és zárható be a forrásokat is tartalmazó ismertető.
-- A célmezőben a Nap, a bolygók és a Hold választható ki a Naptól mért távolságuk szerinti listából; a képernyőn iránymutató és távolság jelenik meg. A `J` (Jump) gomb 5–10 másodperces, a távolságtól függő animációval biztonságos közelségbe visz; `Shift` nyomva tartásával az ugrás háromszor gyorsabb. Az első 2 másodpercben a kamera a célra fordul.
+- A célmezőben a Nap, a bolygók, a Hold és a  Jupiter négy Galilei-holdja választható ki a Naptól mért távolságuk szerinti listából; a Galilei-holdak behúzva, a Jupiter alatt jelennek meg. A képernyőn iránymutató és távolság jelenik meg. A `J` (Jump) gomb 5–10 másodperces, a távolságtól függő animációval biztonságos közelségbe visz; `Shift` nyomva tartásával az ugrás háromszor gyorsabb. Az első 2 másodpercben a kamera a célra fordul.
 - `J`: ugrás a célponthoz; `Shift` + `J`: gyorsított ugrás. A `T` (Track) gomb vagy billentyű 2 másodperc alatt igazítja a sebességet a kiválasztott célpont aktuális sebességéhez; utána a további mozgást ismét a szimuláció határozza meg. Célváltás vagy ugrás megszakítja az igazítást.
 - `C` (Center): a kamera hang nélkül, fokozatosan a kiválasztott célpont felé fordul; a szimuláció közben tovább működik.
 - `L`: a kijelölt célpont melletti adatpanel elrejtése vagy megjelenítése; az irányjelző látható marad.
 - A bal alsó műszer türkiz pontja a hajóhoz viszonyított előre/hátra és oldalirányú gyorsulást, borostyán pontja a fordulási sebességet jelzi. A szám a teljes gyorsulás nagysága m/s²-ben, beleértve a függőleges összetevőt is; ugráskor a valós idő, egyébként a szimulációs idő szerinti változást mutatja.
-- `O`: a kiválasztott célpont pályájának zöld kiemelése ki- vagy bekapcsolható. A Napnak nincs megjeleníthető pályája; a Hold pályája a Föld körül látható.
+- `O`: a kiválasztott célpont pályájának zöld kiemelése ki- vagy bekapcsolható. A Napnak nincs megjeleníthető pályája; a Hold és a Galilei-holdak pályája a saját bolygójuk körül látható.
 - Az ugrás animációja alatt a szimulációs idő és a repülésvezérlés szünetel; a hang az utolsó 0,5 másodpercben fokozatosan elhalkul.
 
 ## Fizikai modell

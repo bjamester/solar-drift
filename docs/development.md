@@ -28,7 +28,7 @@ src/
   controls/           bemenet, kamerafordítás, sebességigazítás
   ui/                 műszerfal, égitest-ismertetők
   audio/              hangkezelés + hyper-jump.mp3
-  assets/planets/     bolygótextúrák (CC BY 4.0, Solar System Scope)
+  assets/planets/     bolygótextúrák (Solar System Scope és NASA/JPL)
 tests/                node:test alapú tesztek
 docs/                 ez a dokumentáció
 ```
@@ -48,10 +48,10 @@ Mivel a `simulation/` és a `controls/` segédfüggvényei DOM nélkül futnak, 
 ## Gyakori módosítások
 
 ### Új égitest vagy célpont hozzáadása
-1. Vedd fel a `PLANETS` (vagy külön konstans) listába a `bodies.ts`-ben (`id`, adatok, `texture`, `kind`).
+1. Vedd fel a `PLANETS` (vagy műhold esetén a megfelelő műholdlistába) a `bodies.ts`-ben (`id`, adatok, `texture`, `kind`). Műholdnál add meg a `parentId` és `orbitRadiusKm` értékét is.
 2. Add hozzá a textúrafájlt a `src/assets/planets/` mappához, és az URL-térképet a `scene/textures.ts`-ben.
 3. Készíts bejegyzést a `BODY_INFO`-ban (`ui/bodyInfoData.ts`) forrásokkal – a `body-info` teszt ezt számon kéri.
-4. A `TARGET_OBJECTS`, a célválasztó, a címkék és a jelenet-meshek automatikusan követik a listát; a Hold-szerű (más test körül keringő) égitesthez viszont külön pozíció- és sebességszámítás kell a `physics.ts`-ben.
+4. A `TARGET_OBJECTS`, a célválasztó, a címkék és a jelenet-meshek automatikusan követik a listát; a műholdak behúzva jelennek meg a szülőbolygójuk alatt. Új műholdpályához a pozíció- és sebességszámítást is bővítsd a `physics.ts`-ben.
 5. Ha új procedurális mintázat kell, bővítsd a `createPlanetTexture` elágazásait.
 
 ### Új idősebesség

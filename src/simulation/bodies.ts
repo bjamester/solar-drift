@@ -12,6 +12,15 @@ export type CelestialBody = {
   visualScale?: number;
   ring?: boolean;
   atmosphere?: boolean;
+  parentId?: string;
+  orbitRadiusKm?: number;
+  verticalAmplitudeKm?: number;
+  verticalFrequency?: number;
+};
+
+export type SatelliteBody = CelestialBody & {
+  parentId: string;
+  orbitRadiusKm: number;
 };
 
 export const PLANETS: CelestialBody[] = [
@@ -25,7 +34,7 @@ export const PLANETS: CelestialBody[] = [
   { id: 'neptune', name: 'Neptunusz', radiusKm: 24622, mu: 6.8365e6, orbitAU: 30.07, periodDays: 60190, phase: 3.7, color: '#4778dc', texture: 'neptune', kind: 'ice' },
 ];
 
-export const MOON: CelestialBody = {
+export const MOON: SatelliteBody = {
   id: 'moon',
   name: 'Hold',
   radiusKm: 1737.4,
@@ -36,11 +45,80 @@ export const MOON: CelestialBody = {
   color: '#aeb4c2',
   texture: 'moon',
   kind: 'moon',
+  parentId: 'earth',
+  orbitRadiusKm: 384_400,
+  verticalAmplitudeKm: 18_000,
+  verticalFrequency: 0.44,
 };
 
-export const ALL_BODIES = [...PLANETS, MOON];
+export const JUPITER_MOONS: SatelliteBody[] = [
+  {
+    id: 'io',
+    name: 'Io',
+    radiusKm: 1821.6,
+    mu: 5.9599e3,
+    orbitAU: 5.203,
+    periodDays: 1.769137786,
+    phase: 1.2,
+    color: '#e5c55d',
+    texture: 'io',
+    kind: 'moon',
+    parentId: 'jupiter',
+    orbitRadiusKm: 421_700,
+  },
+  {
+    id: 'europa',
+    name: 'Európa',
+    radiusKm: 1560.8,
+    mu: 3.2027e3,
+    orbitAU: 5.203,
+    periodDays: 3.551181,
+    phase: 2.5,
+    color: '#d8d0bc',
+    texture: 'europa',
+    kind: 'moon',
+    parentId: 'jupiter',
+    orbitRadiusKm: 671_100,
+  },
+  {
+    id: 'ganymede',
+    name: 'Ganümédész',
+    radiusKm: 2634.1,
+    mu: 9.8878e3,
+    orbitAU: 5.203,
+    periodDays: 7.154553,
+    phase: 0.4,
+    color: '#a9a69c',
+    texture: 'ganymede',
+    kind: 'moon',
+    parentId: 'jupiter',
+    orbitRadiusKm: 1_070_400,
+  },
+  {
+    id: 'callisto',
+    name: 'Kallisztó',
+    radiusKm: 2410.3,
+    mu: 7.1793e3,
+    orbitAU: 5.203,
+    periodDays: 16.689018,
+    phase: 4.1,
+    color: '#77766f',
+    texture: 'callisto',
+    kind: 'moon',
+    parentId: 'jupiter',
+    orbitRadiusKm: 1_882_700,
+  },
+];
+
+export const SATELLITES: SatelliteBody[] = [MOON, ...JUPITER_MOONS];
+export const ALL_BODIES = [...PLANETS, ...SATELLITES];
 
 export const TARGET_OBJECTS = [
-  { id: 'sun', name: 'Nap', distanceFromSunAU: 0 },
-  ...ALL_BODIES.map(({ id, name, orbitAU }) => ({ id, name, distanceFromSunAU: orbitAU })),
+  { id: 'sun', name: 'Nap', distanceFromSunAU: 0, parentId: null },
+  ...ALL_BODIES.map(({ id, name, orbitAU, parentId }) => ({
+    id,
+    name,
+    distanceFromSunAU: orbitAU,
+    parentId: parentId ?? null,
+  })),
 ].sort((a, b) => a.distanceFromSunAU - b.distanceFromSunAU);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { ALL_BODIES, MOON, PLANETS, TARGET_OBJECTS } from './bodies';
-import type { CelestialBody } from './bodies';
+import { ALL_BODIES, MOON, PLANETS, SATELLITES, TARGET_OBJECTS } from './bodies';
+import type { CelestialBody, SatelliteBody } from './bodies';
 import {
   AU_KM,
   INITIAL_EARTH_DISTANCE_KM,
@@ -224,16 +224,32 @@ function updateCelestialPositions(state: SimulationState, time: number): void {
     setOrbitPosition(getBodyPosition(state, body.id), body, time);
   }
 
-  const earthPosition = state.bodyPositions.get('earth')!;
-  getMoonOrbitOffset(time, getBodyPosition(state, MOON.id)).add(earthPosition);
+  for (const satellite of SATELLITES) {
+    const parentPosition = state.bodyPositions.get(satellite.parentId);
+    if (!parentPosition) {
+      throw new Error(`Nem található a keringési középpont: ${satellite.parentId}`);
+    }
+    getSatelliteOrbitOffset(satellite, time, getBodyPosition(state, satellite.id)).add(parentPosition);
+  }
 }
 
 export function getMoonOrbitOffset(time: number, target = new THREE.Vector3()): THREE.Vector3 {
-  const angle = MOON.phase + ((Math.PI * 2) / (MOON.periodDays * 86_400)) * time;
+  return getSatelliteOrbitOffset(MOON, time, target);
+}
+
+export function getSatelliteOrbitOffset(
+  satellite: SatelliteBody,
+  time: number,
+  target = new THREE.Vector3(),
+): THREE.Vector3 {
+  const angularSpeed = (Math.PI * 2) / (satellite.periodDays * 86_400);
+  const angle = satellite.phase + angularSpeed * time;
+  const verticalAmplitude = satellite.verticalAmplitudeKm ?? 0;
+  const verticalFrequency = satellite.verticalFrequency ?? 1;
   return target.set(
-    Math.cos(angle) * 384_400,
-    Math.sin(angle * 0.44) * 18_000,
-    Math.sin(angle) * 384_400,
+    Math.cos(angle) * satellite.orbitRadiusKm,
+    Math.sin(angle * verticalFrequency) * verticalAmplitude,
+    Math.sin(angle) * satellite.orbitRadiusKm,
   );
 }
 
@@ -245,15 +261,20 @@ function setOrbitPosition(target: THREE.Vector3, body: CelestialBody, time: numb
 }
 
 function getOrbitalVelocity(body: CelestialBody, time: number): THREE.Vector3 {
-  if (body.id === MOON.id) {
-    const earth = PLANETS.find((planet) => planet.id === 'earth')!;
-    const earthVelocity = getOrbitalVelocity(earth, time);
-    const angularSpeed = (Math.PI * 2) / (MOON.periodDays * 86_400);
-    const angle = MOON.phase + angularSpeed * time;
-    return earthVelocity.add(new THREE.Vector3(
-      -Math.sin(angle) * angularSpeed * 384_400,
-      Math.cos(angle * 0.44) * angularSpeed * 0.44 * 18_000,
-      Math.cos(angle) * angularSpeed * 384_400,
+  if (body.parentId) {
+    const parent = ALL_BODIES.find((item) => item.id === body.parentId);
+    if (!parent) throw new Error(`Nem található a keringési középpont: ${body.parentId}`);
+    if (body.orbitRadiusKm === undefined) {
+      throw new Error(`Nincs megadva a keringési sugár: ${body.id}`);
+    }
+    const angularSpeed = (Math.PI * 2) / (body.periodDays * 86_400);
+    const angle = body.phase + angularSpeed * time;
+    const verticalAmplitude = body.verticalAmplitudeKm ?? 0;
+    const verticalFrequency = body.verticalFrequency ?? 1;
+    return getOrbitalVelocity(parent, time).add(new THREE.Vector3(
+      -Math.sin(angle) * angularSpeed * body.orbitRadiusKm,
+      Math.cos(angle * verticalFrequency) * angularSpeed * verticalFrequency * verticalAmplitude,
+      Math.cos(angle) * angularSpeed * body.orbitRadiusKm,
     ));
   }
 

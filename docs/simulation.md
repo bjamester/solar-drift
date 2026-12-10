@@ -26,8 +26,8 @@ A kód a [`src/simulation/`](../src/simulation) mappában található, és nem f
 
 A `CelestialBody` leírja az égitestet: `id`, `name`, `radiusKm`, `mu`, `orbitAU`, `periodDays`, `phase` (kezdő szög, rad), megjelenési adatok (`color`, `texture`, `kind`, `visualScale`, `ring`, `atmosphere`).
 
-- `PLANETS`: Merkúr … Neptunusz. `MOON`: a Hold (`orbitAU = 1`, mert a Föld körül kering).
-- `ALL_BODIES = [...PLANETS, MOON]`.
+- `PLANETS`: Merkúr … Neptunusz. `SATELLITES`: a Föld Holdja és a Jupiter négy Galilei-holdja; mindegyik megadja a szülőjét (`parentId`) és a keringési sugarát (`orbitRadiusKm`).
+- `ALL_BODIES = [...PLANETS, ...SATELLITES]`.
 - `TARGET_OBJECTS`: a Nap + `ALL_BODIES`, a Naptól mért névleges távolság szerint rendezve; ez adja a célválasztó sorrendjét és a feliratokat is.
 
 ## Állapot ([`physics.ts`](../src/simulation/physics.ts))
@@ -56,7 +56,7 @@ pozíció  = (cos(szög) · orbitAU · AU_KM, 0, sin(szög) · orbitAU · AU_KM)
 sebesség = (−sin(szög), 0, cos(szög)) · szögsebesség · sugár
 ```
 
-A **Hold** a Föld pozíciójához adott eltolással keringő test (`getMoonOrbitOffset`): 384 400 km sugarú kör az `xz` síkban, kiegészítve egy `sin(0,44 · szög) · 18 000 km` függőleges kilengéssel. A Hold sebessége (`getOrbitalVelocity`) a Föld sebességének és az eltolás deriváltjának összege.
+A **Hold** a Föld pozíciójához adott eltolással keringő test (`getMoonOrbitOffset`): 384 400 km sugarú kör az `xz` síkban, kiegészítve egy `sin(0,44 · szög) · 18 000 km` függőleges kilengéssel. A négy Galilei-hold egyszerűsített, kör alakú pályán kering a Jupiter körül; mindegyik a `getSatelliteOrbitOffset` által számolt relatív pozíciót használja. A műhold sebessége (`getOrbitalVelocity`) a szülőbolygó sebessége és a saját pályasebessége.
 
 Mivel a pozíció az időből zárt alakban számolható, az `updateCelestialPositions(state, t)` bármely időpontra meghívható (pl. részlépésekben, ugrás indításakor).
 

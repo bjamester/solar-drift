@@ -11,6 +11,10 @@ const planetTextureUrls: Record<string, string> = {
   neptune: new URL('../assets/planets/neptune.jpg', import.meta.url).href,
   sun: new URL('../assets/planets/sun.jpg', import.meta.url).href,
   moon: new URL('../assets/planets/moon.jpg', import.meta.url).href,
+  io: new URL('../assets/planets/io.jpg', import.meta.url).href,
+  europa: new URL('../assets/planets/europa.jpg', import.meta.url).href,
+  ganymede: new URL('../assets/planets/ganymede.jpg', import.meta.url).href,
+  callisto: new URL('../assets/planets/callisto.jpg', import.meta.url).href,
 };
 
 const cloudTextureUrls: Record<string, string> = {

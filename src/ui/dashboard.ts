@@ -189,7 +189,7 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
       ['Hőmérséklet', info.temperature],
       ['Összetétel', info.composition],
       ['Légkör', info.atmosphere],
-      ['Távolság a Naptól', info.sunDistance],
+      [info.distanceLabel ?? 'Távolság a Naptól', info.distance],
       ['Keringés', info.orbit],
       ['További érdekesség', info.additional],
     ];
@@ -336,7 +336,7 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
   for (const target of TARGET_OBJECTS) {
     const option = document.createElement('div');
     option.id = `target-option-${target.id}`;
-    option.className = 'target-option';
+    option.className = target.parentId ? 'target-option target-option--satellite' : 'target-option';
     option.setAttribute('role', 'option');
     option.setAttribute('aria-selected', 'false');
     option.dataset.targetId = target.id;
