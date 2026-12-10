@@ -6,7 +6,13 @@ Statikusan hosztolható, böngészőben futó 3D Naprendszer-szimulátor. A boly
 
 A bolygók 2K textúrái a [Solar System Scope](https://www.solarsystemscope.com/textures/) munkái, [Creative Commons Nevezd meg! 4.0](https://creativecommons.org/licenses/by/4.0/) licenc alatt. A letöltött képeket változtatás nélkül használjuk. A készítő leírása szerint a térképek NASA-adatokon alapulnak, de hiányos területeiken kiegészítéseket és módosított színeket tartalmazhatnak.
 
-A Jupiter Galilei-holdjainak textúrái a [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources/tree/master/Images%20and%20Textures) Voyager- és Galileo-felvételekből készült térképei. A NASA-gyűjtemény az állományokat szabadon, szerzői jogi korlátozás nélkül felhasználhatónak jelöli; a források és képadatok a [JPL térképadatbázisában](https://space.jpl.nasa.gov/tmaps/jupiter.html) találhatók.
+A Jupiter Galilei-holdjainak 4096×2048 pixeles textúrái az [USGS Astrogeology](https://astrogeology.usgs.gov/) NASA Galileo- és Voyager-felvételekből készített globális térképeinek optimalizált változatai. Io és Ganümédész színes térképet kapott; Ganümédész színes mozaikjának hiányzó részeit a monokróm globális térkép egészíti ki. Európa és Kallisztó monokróm térképét visszafogott, jégszínű, illetve barnás árnyalatokkal dolgoztuk fel:
+
+- [Io — Galileo SSI/Voyager színes globális mozaik](https://astrogeology.usgs.gov/search/map/io_galileo_ssi_voyager_color_merged_global_mosaic_1km)
+- [Európa — Voyager/Galileo SSI globális mozaik, 500 m/pixel](https://astrogeology.usgs.gov/search/map/europa_voyager_galileo_ssi_global_mosaic_500m)
+- [Ganümédész — Voyager/Galileo SSI színes globális mozaik, 1,4 km/pixel](https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_color_global_mosaic_1_4km)
+- [Ganümédész — Voyager/Galileo SSI monokróm globális mozaik, 1 km/pixel](https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_global_mosaic_1km)
+- [Kallisztó — Galileo/Voyager egyszerű hengeres globális térkép](https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_simple_cylindrical_global_map)
 
 ## Indítás
 

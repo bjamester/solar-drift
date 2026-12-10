@@ -157,10 +157,9 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): THREE.Mesh {
     mercury: '#939393',
     venus: '#a89370',
   };
-  const textureTint = ['europa', 'ganymede', 'callisto'].includes(body.id) ? body.color : '#ffffff';
   const material = new THREE.MeshStandardMaterial({
     map: createPlanetTexture(body.texture, body.color, anisotropy),
-    color: bodyColorOverrides[body.id] ?? textureTint,
+    color: bodyColorOverrides[body.id] ?? '#ffffff',
     roughness: body.kind === 'gas' ? 0.78 : 0.92,
     metalness: 0.02,
   });
