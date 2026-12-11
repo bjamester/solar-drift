@@ -54,7 +54,6 @@ export function loadCloudTexture(
   }
 
   textureLoader.load(url, (texture) => {
-    texture.colorSpace = THREE.SRGBColorSpace;
     texture.anisotropy = anisotropy;
     onLoad(texture);
   }, undefined, (error) => {

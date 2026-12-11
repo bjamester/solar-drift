@@ -4,7 +4,9 @@ Statikusan hosztolható, böngészőben futó 3D Naprendszer-szimulátor. A boly
 
 ## Textúrák forrása
 
-A bolygók 2K textúrái a [Solar System Scope](https://www.solarsystemscope.com/textures/) munkái, [Creative Commons Nevezd meg! 4.0](https://creativecommons.org/licenses/by/4.0/) licenc alatt. A letöltött képeket változtatás nélkül használjuk. A készítő leírása szerint a térképek NASA-adatokon alapulnak, de hiányos területeiken kiegészítéseket és módosított színeket tartalmazhatnak.
+A Merkúr, a Vénusz, a Szaturnusz, az Uránusz és a Neptunusz 2K textúrái, valamint a Föld, a földi felhők, a Mars, a Jupiter és a Nap textúrái a [Solar System Scope](https://www.solarsystemscope.com/textures/) munkái, [Creative Commons Nevezd meg! 4.0](https://creativecommons.org/licenses/by/4.0/) licenc alatt. A Föld és a Mars 8K térképeit 4096×2048 pixelre méreteztük; a Jupiter és a Nap 8K néven kínált képei eredetileg is ekkora felbontásúak, és változatlanok. A földi felhőtérképet szintén 4096×2048 pixelre méreteztük, és fényességét átlátszóságként használjuk. A készítő leírása szerint a térképek NASA-adatokon alapulnak, de hiányos területeiken kiegészítéseket és módosított színeket tartalmazhatnak.
+
+A Hold 4096×2048 pixeles textúrája a [NASA Scientific Visualization Studio CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) LRO-megfigyelésekből összeállított, 2019-es színes térképének JPEG-változata. A térkép sarki régióit a forrásban alacsonyabb felbontású monokróm adatok egészítik ki.
 
 A Jupiter Galilei-holdjainak 4096×2048 pixeles textúrái az [USGS Astrogeology](https://astrogeology.usgs.gov/) NASA Galileo- és Voyager-felvételekből készített globális térképeinek optimalizált változatai. Io és Ganümédész színes térképet kapott; Ganümédész színes mozaikjának hiányzó részeit a monokróm globális térkép egészíti ki. Európa és Kallisztó monokróm térképét visszafogott, jégszínű, illetve barnás árnyalatokkal dolgoztuk fel:
 

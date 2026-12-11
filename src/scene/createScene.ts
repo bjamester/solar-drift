@@ -153,7 +153,6 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): THREE.Mesh {
   const minimumRadius = body.kind === 'moon' ? 0.0045 : 0.0085;
   const radius = Math.max(body.radiusKm * visualScale / KM_PER_UNIT, minimumRadius);
   const bodyColorOverrides: Record<string, string> = {
-    moon: '#838383',
     mercury: '#939393',
     venus: '#a89370',
   };
@@ -209,10 +208,12 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): THREE.Mesh {
       transparent: true,
       opacity: 0.35,
       depthWrite: false,
+      visible: false,
     });
     
     loadCloudTexture('earth', anisotropy, (texture) => {
-      cloudMaterial.map = texture;
+      cloudMaterial.alphaMap = texture;
+      cloudMaterial.visible = true;
       cloudMaterial.needsUpdate = true;
     });
 
