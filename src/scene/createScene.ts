@@ -6,6 +6,7 @@ import { getSatelliteOrbitOffset } from '../simulation/physics';
 import { createPlanetTexture, createSunGlowTexture, loadPlanetTexture, loadCloudTexture } from './textures';
 
 type SatelliteOrbit = THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
+type BodyMesh = THREE.Mesh<THREE.SphereGeometry, THREE.MeshStandardMaterial>;
 
 export type SpaceScene = {
   scene: THREE.Scene;
@@ -14,7 +15,7 @@ export type SpaceScene = {
   sun: THREE.Mesh;
   sunGlow: THREE.Sprite;
   stars: THREE.Points;
-  bodyMeshes: Map<string, THREE.Mesh>;
+  bodyMeshes: Map<string, BodyMesh>;
   orbitLines: Map<string, THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial>>;
   moonOrbit: SatelliteOrbit;
   satelliteOrbits: Map<string, SatelliteOrbit>;
@@ -69,7 +70,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
   scene.add(stars);
   scene.add(createAsteroidBelt());
 
-  const bodyMeshes = new Map<string, THREE.Mesh>();
+  const bodyMeshes = new Map<string, BodyMesh>();
   const orbitLines = new Map<string, THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial>>();
   for (const body of PLANETS) {
     const orbitRadius = body.orbitAU * AU_KM / KM_PER_UNIT;
@@ -148,7 +149,7 @@ export function resizeSpaceScene(space: SpaceScene): void {
   space.renderer.setSize(window.innerWidth, window.innerHeight);
 }
 
-function createBodyMesh(body: CelestialBody, anisotropy: number): THREE.Mesh {
+function createBodyMesh(body: CelestialBody, anisotropy: number): BodyMesh {
   const visualScale = body.visualScale ?? 3;
   const minimumRadius = body.kind === 'moon' ? 0.0045 : 0.0085;
   const radius = Math.max(body.radiusKm * visualScale / KM_PER_UNIT, minimumRadius);
@@ -202,6 +203,30 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): THREE.Mesh {
   }
 
   if (body.id === 'earth') {
+    // The scene's first point light is the Sun.
+    material.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        #if NUM_POINT_LIGHTS > 0
+          float sunlight = dot(normal, normalize(pointLights[0].position + vViewPosition));
+          float night = 1.0 - smoothstep(-0.2, 0.0, sunlight);
+          vec3 cityLights = totalEmissiveRadiance;
+          float brightness = dot(cityLights, vec3(0.2126, 0.7152, 0.0722));
+          float cityMask = smoothstep(0.003, 0.02, brightness);
+          totalEmissiveRadiance = cityLights * cityMask * night;
+        #else
+          totalEmissiveRadiance = vec3(0.0);
+        #endif`,
+      );
+    };
+    material.emissiveIntensity = 0.7;
+    loadPlanetTexture('earthNight', anisotropy, (texture) => {
+      material.emissiveMap = texture;
+      material.emissive.set('#ffffff');
+      material.needsUpdate = true;
+    });
+
     const cloudRadius = radius * 1.025;
     const cloudMaterial = new THREE.MeshBasicMaterial({
       color: '#ffffff',

@@ -4,6 +4,7 @@ const planetTextureUrls: Record<string, string> = {
   mercury: new URL('../assets/planets/mercury.jpg', import.meta.url).href,
   venus: new URL('../assets/planets/venus_atmosphere.jpg', import.meta.url).href,
   earth: new URL('../assets/planets/earth_daymap.jpg', import.meta.url).href,
+  earthNight: new URL('../assets/planets/earth_nightmap.jpg', import.meta.url).href,
   mars: new URL('../assets/planets/mars.jpg', import.meta.url).href,
   jupiter: new URL('../assets/planets/jupiter.jpg', import.meta.url).href,
   saturn: new URL('../assets/planets/saturn.jpg', import.meta.url).href,

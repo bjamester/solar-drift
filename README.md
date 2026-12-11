@@ -8,6 +8,8 @@ A Merkúr, a Vénusz, a Szaturnusz, az Uránusz és a Neptunusz 2K textúrái, v
 
 A Hold 4096×2048 pixeles textúrája a [NASA Scientific Visualization Studio CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) LRO-megfigyelésekből összeállított, 2019-es színes térképének JPEG-változata. A térkép sarki régióit a forrásban alacsonyabb felbontású monokróm adatok egészítik ki.
 
+A Föld éjszakai városfényei a [Solar System Scope éjszakai térképének](https://www.solarsystemscope.com/textures/) 4096×2048 pixelre méretezett változatát használják, a fenti CC BY 4.0 licenc alatt. A fények a Nappal ellentétes oldalon láthatók, az alkonyi sávban fokozatos átmenettel.
+
 A Jupiter Galilei-holdjainak 4096×2048 pixeles textúrái az [USGS Astrogeology](https://astrogeology.usgs.gov/) NASA Galileo- és Voyager-felvételekből készített globális térképeinek optimalizált változatai. Io és Ganümédész színes térképet kapott; Ganümédész színes mozaikjának hiányzó részeit a monokróm globális térkép egészíti ki. Európa és Kallisztó monokróm térképét visszafogott, jégszínű, illetve barnás árnyalatokkal dolgoztuk fel:
 
 - [Io — Galileo SSI/Voyager színes globális mozaik](https://astrogeology.usgs.gov/search/map/io_galileo_ssi_voyager_color_merged_global_mosaic_1km)
@@ -41,6 +43,7 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 - `Shift`: erősebb hajtás; `X`: fékezés.
 - `Esc`: egérkurzor visszaengedése; `P`: szimuláció szüneteltetése.
 - `V` vagy a felső nézetváltó gomb: váltás a belső pilótafülke és a külső űrhajónézet között.
+- `N`: a Föld éjszakai városfényeinek váltása kikapcsolt, közepes és teljes erősség között; induláskor teljes erősségűek.
 - A felső Hang gombbal az ugrás és a hajtómű hangja némítható. A hangok az első vezérlési művelet után indulnak el a böngésző szabályai szerint.
 - `1` / `2` / `3` / `4` / `5`: idősebesség beállítása 1× / 10× / 100× / 1000× / 5000× értékre.
 - A súgó a `?` gombbal nyitható meg, az idősebesség pedig a panelen állítható.

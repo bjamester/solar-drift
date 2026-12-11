@@ -42,6 +42,8 @@ const simulation = createSimulation();
 const sounds = createSounds();
 const space = createSpaceScene(canvas);
 const shipView = createShipView(space.camera.aspect);
+const earthMaterial = space.bodyMeshes.get('earth')!.material;
+const nightLightLevels = [0, 0.3, 0.7] as const;
 const earthPosition = simulation.bodyPositions.get('earth')!;
 space.camera.position.copy(simulation.shipPosition).divideScalar(KM_PER_UNIT);
 space.camera.lookAt(earthPosition.clone().divideScalar(KM_PER_UNIT));
@@ -55,6 +57,7 @@ let centerTransition: { startedAt: number; targetId: string; startRotation: THRE
 let trackTransition: { startedAt: number; targetId: string; progress: number } | null = null;
 let externalView = false;
 let soundEnabled = true;
+let nightLightLevel = 2;
 let dashboard: Dashboard;
 dashboard = createDashboard({
   onTimeScaleChange: (index) => {
@@ -106,6 +109,10 @@ dashboard = createDashboard({
   onViewToggle: () => {
     externalView = !externalView;
     dashboard.setExternalView(externalView);
+  },
+  onNightLightsCycle: () => {
+    nightLightLevel = (nightLightLevel + 1) % nightLightLevels.length;
+    earthMaterial.emissiveIntensity = nightLightLevels[nightLightLevel];
   },
   onJump: (targetId, fast) => {
     if (jumpTransition) return;
