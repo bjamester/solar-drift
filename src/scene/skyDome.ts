@@ -165,11 +165,13 @@ const GLOW_FRAGMENT_SHADER = /* glsl */ `
     return mix(lower, upper, part.z);
   }
 
-  float cloudNoise(vec3 point) {
+  float filteredNoise(vec3 point) {
     float value = 0.0;
     float amplitude = 0.5;
-    for (int octave = 0; octave < 4; octave++) {
-      value += noise3(point) * amplitude;
+    for (int octave = 0; octave < 3; octave++) {
+      float footprint = max(max(fwidth(point.x), fwidth(point.y)), fwidth(point.z));
+      float detail = 1.0 - smoothstep(0.3, 1.0, footprint);
+      value += mix(0.5, noise3(point), detail) * amplitude;
       point *= 2.03;
       amplitude *= 0.5;
     }
@@ -194,17 +196,17 @@ const GLOW_FRAGMENT_SHADER = /* glsl */ `
     float thickness = bandThickness(longitude);
     float band = exp(-latitude * latitude / (2.0 * thickness * thickness));
     float bulge = exp(-longitude * longitude / ${glsl(2 * MILKY_WAY_BULGE_SPREAD * MILKY_WAY_BULGE_SPREAD)});
-    float structure = 0.35 + 0.65 * cloudNoise(direction * 60.0);
+    float structure = 0.35 + 0.65 * filteredNoise(direction * 18.0);
     float dust = 1.0 - ${glsl(RIFT_OPACITY)} * riftDepth(longitude, latitude);
-    dust *= 0.55 + 0.45 * smoothstep(0.3, 0.7, cloudNoise(direction * 120.0 + 17.0));
+    dust *= 0.55 + 0.45 * smoothstep(0.3, 0.7, filteredNoise(direction * 28.0 + 17.0));
     // Faint unresolved starlight; the individual stars carry most of the brightness.
     vec3 milkyWay = mix(uCoolColor, uWarmColor, bulge) * band * structure * dust * (0.025 + 0.0035 * bulge);
 
     vec3 nebulae = vec3(0.0);
     for (int index = 0; index < ${NEBULAE.length}; index++) {
-      float angle = acos(clamp(dot(direction, uNebulaDirections[index]), -1.0, 1.0));
-      float shape = exp(-angle * angle / (2.0 * uNebulaSizes[index] * uNebulaSizes[index]));
-      float filaments = smoothstep(0.25, 0.85, cloudNoise(direction * 260.0 + float(index) * 31.0));
+      float angularDistanceSquared = max(1.0 - clamp(dot(direction, uNebulaDirections[index]), -1.0, 1.0), 0.0);
+      float shape = exp(-angularDistanceSquared / (uNebulaSizes[index] * uNebulaSizes[index]));
+      float filaments = smoothstep(0.25, 0.85, filteredNoise(direction * 14.0 + float(index) * 31.0));
       nebulae += uNebulaColors[index] * shape * (0.25 + 0.75 * filaments) * 0.12;
     }
 
