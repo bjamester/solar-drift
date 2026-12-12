@@ -41,10 +41,12 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 
 ## Irányítás
 
-- Kattints a jelenetbe, majd az egérrel fordulj. Ha a böngésző nem engedélyezi a kurzorzárolást, húzd az egeret a nézet fölött.
+- Kattints a jelenetbe, majd az egérrel vagy trackpaddel nézz körül az űrhajó elfordítása nélkül. Ha a böngésző nem engedélyezi a kurzorzárolást, húzd az egeret a nézet fölött. Külső nézetben `Shift` + egérmozgás a hajó körül mozgatja a kamerát.
+- Egérgörgő: nagyítás / kicsinyítés; `Z` / `Q`: nagyítás / kicsinyítés. Az `Enter` animálva visszaállítja a nagyítást és a nézetet: belül előre, kívül a hajó felé.
 - `W` / `S`: előre / hátra; `A` / `D`: oldalazás.
-- `Space` / `Ctrl`: emelkedés / süllyedés.
-- `Shift`: erősebb hajtás; `X`: fékezés.
+- `E` / `X`: emelkedés / süllyedés.
+- A balra / jobbra nyíl a hajót fordítja, a fel / le nyíl az orrát buktatja / emeli; `Shift` + balra / jobbra nyíl a hossztengelye körül forgatja. Elengedéskor a forgás megáll.
+- `Shift`: erősebb hajtás; `B`: fékezés.
 - `Esc`: egérkurzor visszaengedése; `P`: szimuláció szüneteltetése.
 - `V` vagy a felső nézetváltó gomb: 2 másodperces, fokozatos váltás a belső pilótafülke és a hajót hátulról-felülről mutató külső Starship-nézet között.
 - `N`: a Föld éjszakai városfényeinek váltása kikapcsolt, közepes és teljes erősség között; induláskor teljes erősségűek.
@@ -71,7 +73,7 @@ Az ISS valós méretű, 51,6°-os hajlású pályán kering a Föld körül. A p
 
 A bolygók megvilágítása a jobb láthatóság érdekében stilizált: a napfény tompított, az éjszakai oldalt pedig környezeti fény világosítja.
 
-Az űrhajó egy valós méretű, 50 m hosszú SpaceX Starship, amely a fő 3D-jelenetben, az ISS-sel azonos léptékben jelenik meg, ezért az égitestek és az állomás eltakarhatják. Külső nézetben a kamera kb. 90 m-rel a hajó mögött és 30 m-rel fölötte követi. A hét Raptor hajtómű (3 tengerszinti, 4 vákuumoptimalizált) csóvája a tolóerővel fokozatosan felpörög, a fúvókánál fehéren izzó, kifelé táguló, kékből lilába halványuló, enyhén lobogó fényként jelenik meg, gyorsításkor hosszabb és fényesebb. Oldalirányú, emelkedő, süllyedő és hátrafelé ható vezérléskor a hajó orrán és farán kis manőverező fúvókák villannak. A hajtóművek fénye a fékezést is követi, szünetben és ugrás közben kikapcsol. Belső nézetben csak a pilótafülke kerete látszik.
+Az űrhajó egy valós méretű, 50 m hosszú SpaceX Starship, amely a fő 3D-jelenetben, az ISS-sel azonos léptékben jelenik meg, ezért az égitestek és az állomás eltakarhatják. Külső nézetben a kamera alaphelyzetben kb. 90 m-rel a hajó mögött és 30 m-rel fölötte követi. A nézet iránya és a hajó tájolása egymástól független; a hajtás a hajó tájolását követi. A hét Raptor hajtómű (3 tengerszinti, 4 vákuumoptimalizált) csóvája a tolóerővel fokozatosan felpörög, a fúvókánál fehéren izzó, kifelé táguló, kékből lilába halványuló, enyhén lobogó fényként jelenik meg, gyorsításkor hosszabb és fényesebb. Oldalirányú, emelkedő, süllyedő, hátrafelé ható és forgató vezérléskor a megfelelő manőverező fúvókák villannak. A hajtóművek fénye a fékezést is követi, szünetben és ugrás közben kikapcsol. Belső nézetben csak a pilótafülke kerete látszik.
 
 ## Kódszerkezet
 

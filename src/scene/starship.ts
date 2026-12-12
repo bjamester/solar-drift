@@ -11,8 +11,6 @@ const METERS_PER_UNIT = KM_PER_UNIT * 1000;
 const SHIP_LENGTH_M = 50;
 const HULL_RADIUS_M = 4.5;
 const AFT_Z_M = SHIP_LENGTH_M / 2;
-// The external camera follows from behind and above, in ship-local metres (nose towards -Z).
-const CHASE_OFFSET_M = new THREE.Vector3(0, 30, 88);
 // Thrust magnitude of a normal (non-boost) burn; it maps to full throttle.
 const FULL_THROTTLE_THRUST = 0.018;
 const SPOOL_UP_RATE = 9;
@@ -55,6 +53,7 @@ const RCS_STYLE: PlumeStyle = {
 type Jet = {
   /** Thrust direction produced by the jet, in ship-local space. */
   direction: THREE.Vector3;
+  torque: THREE.Vector3;
   drive: PlumeDrive;
   object: THREE.Object3D;
   level: number;
@@ -91,26 +90,35 @@ export function createStarship(anisotropy: number): Starship {
 }
 
 /**
- * Places the ship at the camera position with the camera orientation. In the
- * external view the camera is then moved behind the ship to the chase position.
+ * Places the ship at the simulated position and offsets the external camera in ship-local metres.
  */
-export function updateStarshipPose(starship: Starship, camera: THREE.Camera, externalProgress: number): void {
+export function updateStarshipPose(
+  starship: Starship,
+  camera: THREE.Camera,
+  shipRotation: THREE.Quaternion,
+  viewOffset: THREE.Vector3,
+  externalProgress: number,
+): void {
   starship.root.visible = externalProgress >= 0.5;
   if (externalProgress <= 0) return;
   starship.root.position.copy(camera.position);
-  starship.root.quaternion.copy(camera.quaternion);
-  chaseOffsetScratch.copy(CHASE_OFFSET_M).multiplyScalar(externalProgress)
-    .applyQuaternion(camera.quaternion).divideScalar(METERS_PER_UNIT);
+  starship.root.quaternion.copy(shipRotation);
+  chaseOffsetScratch.copy(viewOffset).multiplyScalar(externalProgress)
+    .applyQuaternion(shipRotation).divideScalar(METERS_PER_UNIT);
   camera.position.add(chaseOffsetScratch);
 }
 
 /** Spools the engines and RCS jets towards the requested ship-local thrust. */
-export function updateStarshipEngines(starship: Starship, localThrust: THREE.Vector3, boost: boolean, now: number): void {
+export function updateStarshipEngines(
+  starship: Starship, localThrust: THREE.Vector3, localRotation: THREE.Vector3, boost: boolean, now: number,
+): void {
   const deltaSeconds = THREE.MathUtils.clamp((now - starship.lastUpdate) / 1000, 0, 0.1);
   starship.lastUpdate = now;
   starship.time.value = (now / 1000) % 1000;
   for (const jet of starship.jets) {
-    const target = THREE.MathUtils.clamp(localThrust.dot(jet.direction) / FULL_THROTTLE_THRUST, 0, 1);
+    const target = THREE.MathUtils.clamp(
+      localThrust.dot(jet.direction) / FULL_THROTTLE_THRUST + localRotation.dot(jet.torque), 0, 1,
+    );
     const rate = target > jet.level ? SPOOL_UP_RATE : SPOOL_DOWN_RATE;
     jet.level += (target - jet.level) * (1 - Math.exp(-rate * deltaSeconds));
     jet.object.visible = jet.level > 0.01;
@@ -155,7 +163,7 @@ function addMainEngines(starship: Starship): void {
   }
   engines.visible = false;
   starship.root.add(engines);
-  starship.jets.push({ direction: new THREE.Vector3(0, 0, -1), drive, object: engines, level: 0, glow });
+  starship.jets.push({ direction: new THREE.Vector3(0, 0, -1), torque: new THREE.Vector3(), drive, object: engines, level: 0, glow });
 }
 
 function addReactionControl(starship: Starship): void {
@@ -169,16 +177,28 @@ function addReactionControl(starship: Starship): void {
   ];
   let seed = 10;
   for (const direction of thrustDirections) {
-    const drive = createPlumeDrive(starship.time);
-    const group = new THREE.Group();
-    // A pair of jets on the opposite hull side pushes the ship without rotating it.
     for (const z of [noseZ, tailZ]) {
+      const drive = createPlumeDrive(starship.time);
       seed += 1.3;
-      group.add(createRcsJet(direction, z, drive, seed));
+      const jet = createRcsJet(direction, z, drive, seed);
+      jet.visible = false;
+      starship.root.add(jet);
+      const torque = new THREE.Vector3().crossVectors(jet.position, direction).normalize();
+      starship.jets.push({ direction, torque, drive, object: jet, level: 0, glow: null });
     }
-    group.visible = false;
-    starship.root.add(group);
-    starship.jets.push({ direction, drive, object: group, level: 0, glow: null });
+  }
+
+  for (const side of [-1, 1]) {
+    for (const sign of [-1, 1]) {
+      const direction = new THREE.Vector3(sign, 0, 0);
+      const drive = createPlumeDrive(starship.time);
+      const jet = createRcsJet(direction, 0, drive, seed += 1.3);
+      jet.position.set(0, side * HULL_RADIUS_M, 0);
+      jet.visible = false;
+      starship.root.add(jet);
+      const torque = new THREE.Vector3().crossVectors(jet.position, direction).normalize();
+      starship.jets.push({ direction, torque, drive, object: jet, level: 0, glow: null });
+    }
   }
 
   // Backward thrust: nose jets firing forward on both sides.
@@ -193,7 +213,7 @@ function addReactionControl(starship: Starship): void {
   }
   group.visible = false;
   starship.root.add(group);
-  starship.jets.push({ direction: new THREE.Vector3(0, 0, 1), drive, object: group, level: 0, glow: null });
+  starship.jets.push({ direction: new THREE.Vector3(0, 0, 1), torque: new THREE.Vector3(), drive, object: group, level: 0, glow: null });
 }
 
 function createRcsJet(thrustDirection: THREE.Vector3, z: number, drive: PlumeDrive, seed: number): THREE.Object3D {

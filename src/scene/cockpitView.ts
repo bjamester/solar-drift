@@ -2,11 +2,11 @@ import * as THREE from 'three';
 import { mergeStaticMeshes } from './mergeStaticMeshes';
 
 export type CockpitView = {
-  render: (renderer: THREE.WebGLRenderer) => void;
+  render: (renderer: THREE.WebGLRenderer, viewRotation: THREE.Quaternion, fov: number) => void;
   resize: (aspect: number) => void;
 };
 
-/** Camera-fixed cockpit frame drawn over the space scene in the internal view. */
+/** Ship-fixed cockpit frame drawn over the space scene in the internal view. */
 export function createCockpitView(aspect: number): CockpitView {
   const scene = new THREE.Scene();
   scene.add(new THREE.AmbientLight(0xb9d3ff, 1.2));
@@ -14,7 +14,7 @@ export function createCockpitView(aspect: number): CockpitView {
   light.position.set(-4, 7, 5);
   scene.add(light);
 
-  const camera = new THREE.PerspectiveCamera(50, aspect, 0.05, 100);
+  const camera = new THREE.PerspectiveCamera(68, aspect, 0.05, 100);
   camera.lookAt(0, 0, -1);
   const cockpit = new THREE.Group();
   scene.add(cockpit);
@@ -27,10 +27,16 @@ export function createCockpitView(aspect: number): CockpitView {
     cockpit.add(frame);
   }
   mergeStaticMeshes(cockpit);
-  cockpit.scale.x = aspect / (16 / 9);
+  const frameScale = Math.tan(THREE.MathUtils.degToRad(34)) / Math.tan(THREE.MathUtils.degToRad(25));
+  cockpit.scale.set(frameScale * aspect / (16 / 9), frameScale, 1);
 
   return {
-    render: (renderer) => {
+    render: (renderer, viewRotation, fov) => {
+      camera.quaternion.copy(viewRotation);
+      if (camera.fov !== fov) {
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+      }
       renderer.clearDepth();
       const autoClear = renderer.autoClear;
       renderer.autoClear = false;
@@ -40,7 +46,7 @@ export function createCockpitView(aspect: number): CockpitView {
     resize: (newAspect) => {
       camera.aspect = newAspect;
       camera.updateProjectionMatrix();
-      cockpit.scale.x = newAspect / (16 / 9);
+      cockpit.scale.x = frameScale * newAspect / (16 / 9);
     },
   };
 }

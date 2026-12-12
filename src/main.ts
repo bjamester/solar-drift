@@ -51,6 +51,7 @@ type ViewTransition = {
 
 const VIEW_TRANSITION_DURATION_MS = JUMP_TURN_DURATION_MS;
 const EXTERNAL_VIEW_THRESHOLD = 0.5;
+const SHIP_TURN_SPEED = 0.7;
 
 const app = document.querySelector<HTMLElement>('#space')!;
 const blockStartupKeys = (event: KeyboardEvent): void => event.stopPropagation();
@@ -71,6 +72,7 @@ const earthPosition = simulation.bodyPositions.get('earth')!;
 space.camera.position.copy(simulation.shipPosition).divideScalar(KM_PER_UNIT);
 space.camera.lookAt(earthPosition.clone().divideScalar(KM_PER_UNIT));
 space.camera.rotation.y = -0.28;
+const shipRotation = space.camera.quaternion.clone();
 syncBodyMeshes(space, simulation.bodyPositions);
 
 let selectedTargetId: string | null = null;
@@ -140,6 +142,7 @@ dashboard = createDashboard({
       startProgress: externalViewProgress,
       targetProgress: externalView ? 1 : 0,
     };
+    controls.setExternal(externalView, now);
     dashboard.setExternalView(externalView);
   },
   onNightLightsCycle: () => {
@@ -176,13 +179,16 @@ const controls = createFlightControls(space.camera, canvas, {
   onPointerLockChange: (locked) => dashboard.setPointerLocked(locked),
   onPointerLockUnavailable: () => dashboard.showDragFallback(),
   onThrustKeyDown: sounds.unlock,
+  onViewInput: () => { centerTransition = null; },
 });
 
-const motionMeter = createMotionMeter(simulation.shipVelocity, space.camera.quaternion);
+const motionMeter = createMotionMeter(simulation.shipVelocity, shipRotation);
 const motionReading = { acceleration: new THREE.Vector3(), angularVelocity: new THREE.Vector3() };
 const targetReading = { id: '', name: '', distanceKm: 0, direction: new THREE.Vector3() };
 const thrustScratch = new THREE.Vector3();
-const inverseCameraRotationScratch = new THREE.Quaternion();
+const inverseShipRotationScratch = new THREE.Quaternion();
+const shipTurnScratch = new THREE.Quaternion();
+const rotationScratch = new THREE.Vector3();
 const jumpLookTargetScratch = new THREE.Vector3();
 const jumpTargetRotationScratch = new THREE.Quaternion();
 let lastFrame = performance.now();
@@ -196,7 +202,17 @@ function animate(now: number): void {
   lastFrame = now;
 
   const activeJump = jumpTransition;
-  const input = controls.getInput();
+  controls.update(delta, now);
+  const input = controls.getInput(shipRotation);
+  const rotation = rotationScratch.copy(controls.rotationInput);
+  if (activeJump || simulation.paused) rotation.set(0, 0, 0);
+  if (rotation.lengthSq() > 0) {
+    const speed = rotation.length();
+    shipTurnScratch.setFromAxisAngle(rotation.multiplyScalar(1 / speed), speed * SHIP_TURN_SPEED * delta);
+    shipRotation.multiply(shipTurnScratch).normalize();
+    rotation.multiplyScalar(speed);
+    controls.getInput(shipRotation);
+  }
   const thrust = thrustScratch.set(0, 0, 0);
   if (!activeJump && !simulation.paused) {
     thrust.copy(input.thrustDirection).multiplyScalar(0.018 * (input.boost ? 4 : 1));
@@ -204,10 +220,10 @@ function animate(now: number): void {
     if (input.brake && speed > 0) {
       thrust.addScaledVector(simulation.shipVelocity, -0.035 / speed);
     }
-    thrust.applyQuaternion(inverseCameraRotationScratch.copy(space.camera.quaternion).invert());
+    thrust.applyQuaternion(inverseShipRotationScratch.copy(shipRotation).invert());
   }
-  updateStarshipEngines(starship, thrust, input.boost, now);
-  sounds.setEngine(!document.hidden && thrust.lengthSq() > 0, input.boost);
+  updateStarshipEngines(starship, thrust, rotation, input.boost, now);
+  sounds.setEngine(!document.hidden && (thrust.lengthSq() > 0 || rotation.lengthSq() > 0), input.boost);
   if (activeJump) advanceJumpTransition(activeJump, now);
   else advanceSimulation(simulation, delta, input);
 
@@ -228,12 +244,22 @@ function animate(now: number): void {
   }
 
   space.camera.position.copy(simulation.shipPosition).divideScalar(KM_PER_UNIT);
+  space.camera.quaternion.copy(shipRotation).multiply(controls.viewRotation);
+  if (viewTransition) {
+    externalViewProgress = getViewTransitionProgress(viewTransition, now);
+    if (now - viewTransition.startedAt >= VIEW_TRANSITION_DURATION_MS) {
+      externalViewProgress = viewTransition.targetProgress;
+      viewTransition = null;
+    }
+  }
+  updateStarshipPose(starship, space.camera, shipRotation, controls.viewOffset, externalViewProgress);
   if (activeJump) {
     space.camera.lookAt(jumpLookTargetScratch.copy(activeJump.destination.targetPosition).divideScalar(KM_PER_UNIT));
     const turnProgress = Math.min((now - activeJump.startedAt) / JUMP_TURN_DURATION_MS, 1);
     const easedTurn = smootherStep(turnProgress);
     const targetRotation = jumpTargetRotationScratch.copy(space.camera.quaternion);
     space.camera.quaternion.copy(activeJump.startRotation).slerp(targetRotation, easedTurn);
+    controls.setWorldViewRotation(space.camera.quaternion, shipRotation);
   } else if (centerTransition) {
     const target = getTargetTelemetry(simulation, centerTransition.targetId, targetReading);
     const progress = (now - centerTransition.startedAt) / JUMP_TURN_DURATION_MS;
@@ -243,18 +269,11 @@ function animate(now: number): void {
     } else if (progress >= 1) {
       centerTransition = null;
     }
+    controls.setWorldViewRotation(space.camera.quaternion, shipRotation);
   }
-  if (viewTransition) {
-    externalViewProgress = getViewTransitionProgress(viewTransition, now);
-    if (now - viewTransition.startedAt >= VIEW_TRANSITION_DURATION_MS) {
-      externalViewProgress = viewTransition.targetProgress;
-      viewTransition = null;
-    }
-  }
-  updateStarshipPose(starship, space.camera, externalViewProgress);
   const motion = motionMeter.sample(
     simulation.shipVelocity,
-    space.camera.quaternion,
+    shipRotation,
     realDelta,
     simulation.elapsedSeconds - previousSimulationTime,
     activeJump !== null,
@@ -273,7 +292,9 @@ function animate(now: number): void {
   space.sun.rotation.y += delta * 0.025;
   updateSkyDome(space.sky, space.camera.position, delta);
   renderSpaceScene(space);
-  if (externalViewProgress < EXTERNAL_VIEW_THRESHOLD) cockpitView.render(space.renderer);
+  if (externalViewProgress < EXTERNAL_VIEW_THRESHOLD) {
+    cockpitView.render(space.renderer, controls.viewRotation, space.camera.fov);
+  }
 
   uiUpdateElapsed += delta;
   if (uiUpdateElapsed > 0.1) {
