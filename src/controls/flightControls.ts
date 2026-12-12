@@ -7,6 +7,8 @@ type FlightControlCallbacks = {
   onPointerLockUnavailable: () => void;
   onThrustKeyDown: () => void;
   onViewInput: () => void;
+  canRotate: () => boolean;
+  onRotationBlocked: () => void;
 };
 
 export type FlightControls = {
@@ -21,6 +23,7 @@ export type FlightControls = {
   unlockViewInput: () => void;
   setExternal: (external: boolean, now: number) => void;
   setWorldViewRotation: (world: THREE.Quaternion, shipRotation: THREE.Quaternion) => void;
+  startRotationBrake: () => void;
   cancelRotationBrake: () => void;
   dispose: () => void;
 };
@@ -141,7 +144,13 @@ export function createFlightControls(
       return;
     }
     if (event.code === 'Space' && !event.repeat) rotationBrake = true;
-    if (event.code.startsWith('Arrow') && !event.repeat) rotationBrake = false;
+    if (event.code.startsWith('Arrow')) {
+      if (!callbacks.canRotate()) {
+        if (!event.repeat) callbacks.onRotationBlocked();
+        return;
+      }
+      if (!event.repeat) rotationBrake = false;
+    }
     if (!event.repeat && ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyE', 'KeyX', 'KeyB', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
       callbacks.onThrustKeyDown();
     }
@@ -196,7 +205,7 @@ export function createFlightControls(
         shift ? 0 : horizontal,
         shift ? horizontal : 0,
       ).clampLength(0, 1);
-      if (rotationBrake) rotationInput.set(0, 0, 0);
+      if (rotationBrake || !callbacks.canRotate()) rotationInput.set(0, 0, 0);
       input.boost = shift;
       input.brake = keys.has('KeyB');
       return input;
@@ -233,6 +242,7 @@ export function createFlightControls(
       resetStartedAt = null;
       viewRotation.copy(inverseShipRotation.copy(shipRotation).invert()).multiply(world);
     },
+    startRotationBrake: () => { rotationBrake = true; },
     cancelRotationBrake: () => { rotationBrake = false; },
     dispose: () => {
       canvas.removeEventListener('click', onCanvasClick);

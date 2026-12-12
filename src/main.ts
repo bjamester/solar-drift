@@ -11,6 +11,7 @@ import {
   resizeSpaceScene,
   setHighlightedOrbit,
   syncBodyMeshes,
+  syncEarthRotation,
   syncMoonOrbit,
   updateSunTexture,
 } from './scene/createScene';
@@ -29,8 +30,9 @@ import {
 } from './simulation/physics';
 import type { Dashboard } from './ui/dashboard';
 import { createDashboard } from './ui/dashboard';
+import { createNotifier } from './ui/notifications';
 import { createVelocityVectors } from './ui/velocityVectors';
-import { JUMP_TURN_DURATION_MS, KM_PER_UNIT, TRACK_DURATION_MS } from './simulation/constants';
+import { JUMP_TURN_DURATION_MS, KM_PER_UNIT, TIME_STEPS, TRACK_DURATION_MS } from './simulation/constants';
 import type { JumpDestination } from './simulation/physics';
 import { createMotionMeter } from './simulation/motionMeter';
 
@@ -86,6 +88,15 @@ const sounds = createSounds();
 const space = createSpaceScene(canvas);
 const cockpitView = createCockpitView(space.camera.aspect);
 const starship = createStarship(space.renderer.capabilities.getMaxAnisotropy());
+const notifier = createNotifier(document.querySelector<HTMLElement>('#notifications')!);
+const MAX_ROTATION_TIME_STEP = 10;
+const isRotationAllowed = (): boolean => TIME_STEPS[simulation.timeScaleIndex] <= MAX_ROTATION_TIME_STEP;
+// Above the rotation limit the spin is only braked, in real time, so the stop stays visible.
+const getRotationTimeStep = (): number => {
+  if (!isRotationAllowed()) return 1;
+  // Square root keeps the controls less sensitive at accelerated (but still allowed) time scales.
+  return Math.sqrt(TIME_STEPS[simulation.timeScaleIndex]);
+};
 const velocityVectors = createVelocityVectors(document.querySelector<HTMLElement>('#velocity-vectors')!);
 space.scene.add(starship.root);
 const earthMaterial = space.bodyMeshes.get('earth')!.material;
@@ -109,11 +120,17 @@ let externalViewProgress = 0;
 let viewTransition: ViewTransition | null = null;
 let soundEnabled = true;
 let nightLightLevel = 2;
+let silentRotationBrake = false;
 let dashboard: Dashboard;
 dashboard = createDashboard({
   onTimeScaleChange: (index) => {
     simulation.timeScaleIndex = index;
     dashboard.setTimeScale(index);
+    if (!isRotationAllowed() && shipAngularVelocity.lengthSq() > 0) {
+      controls.startRotationBrake();
+      silentRotationBrake = true;
+      notifier.show(`A forgatás ${MAX_ROTATION_TIME_STEP}× feletti idősebességnél le van tiltva, a hajó forgása leáll.`, 4_000);
+    }
   },
   onPauseToggle: () => {
     simulation.paused = !simulation.paused;
@@ -210,6 +227,8 @@ const controls = createFlightControls(space.camera, canvas, {
   onPointerLockUnavailable: () => dashboard.showDragFallback(),
   onThrustKeyDown: sounds.unlock,
   onViewInput: () => { centerTransition = null; },
+  canRotate: isRotationAllowed,
+  onRotationBlocked: () => notifier.show(`A forgatás ${MAX_ROTATION_TIME_STEP}× feletti idősebességnél le van tiltva.`),
 });
 
 const motionMeter = createMotionMeter(simulation.shipVelocity, shipRotation);
@@ -267,11 +286,12 @@ function animate(now: number): void {
   if (!activeJump && !jumpPreparation && !simulation.paused) {
     if (centerTransition && (controls.rotationInput.lengthSq() > 0 || controls.rotationBrake)) centerTransition = null;
     if (!centerTransition || centerTransition.braking) {
-      advanceShipRotation(delta, controls.rotationInput, controls.rotationBrake || !!centerTransition, rotation);
+      advanceShipRotation(delta * getRotationTimeStep(), controls.rotationInput, controls.rotationBrake || !!centerTransition, rotation);
     }
     if (controls.rotationBrake && shipAngularVelocity.lengthSq() === 0) controls.cancelRotationBrake();
     controls.getInput(shipRotation);
   }
+  if (!controls.rotationBrake) silentRotationBrake = false;
   const thrust = thrustScratch.set(0, 0, 0);
   if (!activeJump && !jumpPreparation && !simulation.paused) {
     thrust.copy(input.thrustDirection).multiplyScalar(0.018 * (input.boost ? 4 : 1));
@@ -376,7 +396,7 @@ function animate(now: number): void {
     thrust.add(trackThrustScratch).applyQuaternion(inverseShipRotationScratch.copy(shipRotation).invert());
   }
   updateStarshipEngines(starship, thrust, rotation, input.boost && !activeJump, now, !!activeJump);
-  sounds.setEngine(!document.hidden && !activeJump && (thrust.lengthSq() > 0 || rotation.lengthSq() > 0), input.boost);
+  sounds.setEngine(!document.hidden && !activeJump && (thrust.lengthSq() > 0 || (!silentRotationBrake && rotation.lengthSq() > 0)), input.boost);
   const motion = motionMeter.sample(
     simulation.shipVelocity,
     shipRotation,
@@ -389,6 +409,7 @@ function animate(now: number): void {
   dashboard.updateMotionMeter(motion);
   syncBodyMeshes(space, simulation.bodyPositions);
   syncMoonOrbit(space, simulation.bodyPositions, simulation.elapsedSeconds);
+  syncEarthRotation(space, simulation.elapsedSeconds);
   updateSunTexture(space);
   dashboard.updateBodyLabels(space);
   const target = getTargetTelemetry(simulation, selectedTargetId, targetReading);

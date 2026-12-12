@@ -54,7 +54,7 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 - `K`: a Tejút fénylésének és a ködöknek a ki- és bekapcsolása; a csillagok mindig láthatók maradnak.
 - A felső Hang gombbal az ugrás és a hajtómű hangja némítható. A hangok az első vezérlési művelet után indulnak el a böngésző szabályai szerint.
 - `1` / `2` / `3` / `4` / `5`: idősebesség beállítása 1× / 10× / 100× / 1000× / 5000× értékre.
-- A súgó a `?` gombbal nyitható meg, az idősebesség pedig a panelen állítható.
+- A súgó a `?` gombbal nyitható meg, az idősebesség pedig a panelen állítható. Az idősebességgel a hajó tolóereje arányosan, a forgása mérsékeltebben (az idősebesség négyzetgyökével) gyorsul; a nyilakkal való forgatás 10× feletti idősebességnél le van tiltva (ezt rövid üzenet jelzi), és ha forgás közben kapcsolsz 10× fölé, a hajó forgása fokozatosan leáll (alaphelyzetbe áll), a `Space` fékezés viszont ilyenkor is működik. Az üzenetek a `src/ui/notifications.ts` `createNotifier` függvényével jeleníthetők meg, pár másodpercig látszanak.
 - A repülési adatok fejlécében lévő `››` gombbal a vezérlőpanel összecsukható; a `‹‹` gombbal újra megnyílik.
 - A látótérben a legfeljebb tíz legközelebbi égitest neve a helyén jelenik meg.
 - Kiválasztott égitest esetén a bal oldali `i` gombbal vagy az `I` billentyűvel nyitható meg és zárható be a forrásokat is tartalmazó ismertető.
@@ -68,7 +68,7 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 
 ## Fizikai modell
 
-A hajó mozgását a Nap, a bolygók és a Hold gravitációja, valamint a hajtómű tolóereje befolyásolja. A bolygók Nap körüli pályája egyszerűsített, kör alakú pályamodell; a megjelenített bolygóméretek a láthatóság érdekében nagyítottak, a valódi távolságok és a hajó sebessége viszont kilométerben, illetve km/s-ban szerepelnek. Az ütközés a megjelenített (nagyított) felszínnel számol, így az égitestek felszínéig – a Földnél kb. 20 km-ig – le lehet ereszkedni anélkül, hogy a felszín kilyukadna.
+A hajó mozgását a Nap, a bolygók és a Hold gravitációja, valamint a hajtómű tolóereje befolyásolja. A Föld a szimulált idővel arányosan, valós csillagnapi periódussal (kb. 23 óra 56 perc) forog a tengelye körül. A bolygók Nap körüli pályája egyszerűsített, kör alakú pályamodell; a megjelenített bolygóméretek a láthatóság érdekében nagyítottak, a valódi távolságok és a hajó sebessége viszont kilométerben, illetve km/s-ban szerepelnek. Az ütközés a megjelenített (nagyított) felszínnel számol, így az égitestek felszínéig – a Földnél kb. 20 km-ig – le lehet ereszkedni anélkül, hogy a felszín kilyukadna.
 
 Az ISS valós méretű, 51,6°-os hajlású pályán kering a Föld körül. A pálya magassága a nagyított Földhöz igazodik (3 × 420 km), ezért egy keringés kb. 8 óra; így az állomás mellé ugró hajó vele együtt kering. Az ugrás 300 m-re visz az állomás mellé; a modell kb. 400 km-en belül látható, távolabbról csak a címkéje jelzi a helyét.
 

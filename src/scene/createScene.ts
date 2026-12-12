@@ -230,6 +230,13 @@ export function syncMoonOrbit(space: SpaceScene, positions: Map<string, THREE.Ve
   }
 }
 
+const EARTH_ROTATION_PERIOD_SECONDS = 86_164.1;
+
+export function syncEarthRotation(space: SpaceScene, elapsedSeconds: number): void {
+  const earth = space.bodyObjects.get('earth');
+  if (earth) earth.rotation.y = (elapsedSeconds / EARTH_ROTATION_PERIOD_SECONDS) * Math.PI * 2;
+}
+
 export function syncBodyMeshes(space: SpaceScene, positions: Map<string, THREE.Vector3>): void {
   for (const [id, object] of space.bodyObjects) {
     const position = positions.get(id);
