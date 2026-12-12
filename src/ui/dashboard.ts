@@ -490,7 +490,7 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
       space.camera.updateMatrixWorld();
       visibleLabels.length = 0;
       for (const label of labels) {
-        const mesh = label.targetId === 'sun' ? space.sun : space.bodyMeshes.get(label.targetId);
+        const mesh = label.targetId === 'sun' ? space.sun : space.bodyObjects.get(label.targetId);
         if (!mesh) continue;
 
         projectedPosition.copy(mesh.position).project(space.camera);
@@ -519,8 +519,10 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
       setText(speedValue, jumping ? '—' : telemetry.speedKmPerSecond.toFixed(1));
       setStyle(speedBar, 'width', jumping ? '0%' : `${Math.min(100, (telemetry.speedKmPerSecond / 80) * 100)}%`);
       setText(nearestName, telemetry.nearestBodyName);
-      const distance = `${formatDistance(telemetry.nearestDistanceKm)} `;
+      const nearest = formatDistance(telemetry.nearestDistanceKm);
+      const distance = `${nearest.value} `;
       if (nearestDistanceText.data !== distance) nearestDistanceText.data = distance;
+      setText(distanceUnit, nearest.unit);
       setText(thrustState, jumping ? 'UGRÁS' : telemetry.thrusting ? 'AKTÍV' : 'KÉSZENLÉT');
       thrustState.classList.toggle('muted-value', !jumping && !telemetry.thrusting);
       setText(coordinates, `${telemetry.distanceAU.toFixed(2)} AU  ·  Ekliptika`);
@@ -534,7 +536,8 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
         return;
       }
 
-      const distance = `${formatDistance(target.distanceKm)} km`;
+      const formattedTargetDistance = formatDistance(target.distanceKm);
+      const distance = `${formattedTargetDistance.value} ${formattedTargetDistance.unit}`;
       setText(targetDistance, distance);
       setText(targetGuideName, target.name);
       setText(targetGuideDistance, distance);
@@ -649,8 +652,14 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
   };
 }
 
-function formatDistance(distance: number): string {
-  return distanceFormatter.format(distance);
+type FormattedDistance = { value: string; unit: 'km' | 'm' };
+const formattedDistanceScratch: FormattedDistance = { value: '', unit: 'km' };
+
+function formatDistance(distanceKm: number): FormattedDistance {
+  const useMeters = distanceKm < 1;
+  formattedDistanceScratch.value = distanceFormatter.format(useMeters ? distanceKm * 1000 : distanceKm);
+  formattedDistanceScratch.unit = useMeters ? 'm' : 'km';
+  return formattedDistanceScratch;
 }
 
 function formatElapsed(seconds: number): string {

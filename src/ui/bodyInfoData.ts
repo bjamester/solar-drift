@@ -82,6 +82,21 @@ export const BODY_INFO: Record<string, BodyInfo> = {
     additional: 'Kötött keringése miatt közel ugyanazt az oldalát mutatja a Föld felé; sarki árnyékos területein vízjég található. A Hold valószínűleg egy korai, Földet érő hatalmas ütközés törmelékéből alakult ki. Az Apollo-program űrhajósai összesen körülbelül 382 kg holdkőzetet és talajmintát hoztak a Földre.',
     sources: [planetFactSheet, { label: 'NASA: Hold', url: 'https://science.nasa.gov/moon/facts/' }],
   },
+  iss: {
+    description: 'A Nemzetközi Űrállomás (ISS) a Föld körül keringő, folyamatosan lakott kutatólaboratórium, amelyet öt űrügynökség (NASA, Roszkoszmosz, ESA, JAXA, CSA) üzemeltet.',
+    diameter: 'Kb. 109 m × 73 m (rácsszerkezet × modulsor)',
+    mass: 'Kb. 450 000 kg',
+    temperature: 'Kívül napfényben kb. +121 °C, árnyékban kb. −157 °C; belül szobahőmérséklet',
+    composition: 'Alumínium nyomás alatti modulok, acél-alumínium rácsszerkezet és nagy napelemtáblák.',
+    atmosphere: 'A modulokban a földihez hasonló, kb. 101 kPa nyomású levegő; kívül világűr.',
+    distance: 'Kb. 400–420 km a földfelszín felett (a szimulátorban a felnagyított Földhöz igazítva)',
+    distanceLabel: 'Pályamagasság',
+    orbit: 'Kb. 92 perc alatt kerüli meg a Földet, kb. 7,66 km/s sebességgel, 51,6°-os pályahajlással. A szimulátorban a pálya méretarányos, ezért a keringés lassabb.',
+    additional: 'Első modulja, a Zarja 1998-ban indult; 2000 novembere óta folyamatosan tartózkodnak rajta űrhajósok. Naponta mintegy 16 napfelkeltét és napnyugtát látnak a fedélzeten. Az ISS derült éjszakákon szabad szemmel is látható fényes, gyorsan mozgó pontként. A 3D-modell a NASA nyilvános ISS-modellje.',
+    sources: [
+      { label: 'NASA: az űrállomás adatai', url: 'https://www.nasa.gov/international-space-station/space-station-facts-and-figures/' },
+    ],
+  },
   mars: {
     description: 'A Mars hideg, poros kőzetbolygó. Vöröses színét a felszínén lévő oxidált vas adja.',
     diameter: '6792 km (egyenlítői)',

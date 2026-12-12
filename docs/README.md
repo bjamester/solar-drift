@@ -28,6 +28,6 @@ src/main.ts ── összeállítás + requestAnimationFrame ciklus
 
 - **Szimulációs tér**: kilométerben megadott, Nap-középpontú ekliptikai koordináta-rendszer (`y` = felfelé, a pályák az `xz` síkban vannak).
 - **Jelenettér**: a szimulációs tér osztva `KM_PER_UNIT = 1 000 000`-val (1 Three.js-egység = 1 millió km).
-- **Célpont (target)**: a Nap, a bolygók vagy a Hold; a `TARGET_OBJECTS` lista elemei.
+- **Célpont (target)**: a Nap, a bolygók, a holdak vagy az ISS; a `TARGET_OBJECTS` lista elemei.
 - **Ugrás (jump)**: animált, nem fizikai áthelyezés egy égitest közelébe.
 - **Track / Center**: sebesség-, illetve tekintetirány-igazítás a kiválasztott célponthoz.

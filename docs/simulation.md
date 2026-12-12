@@ -26,7 +26,7 @@ A kód a [`src/simulation/`](../src/simulation) mappában található, és nem f
 
 A `CelestialBody` leírja az égitestet: `id`, `name`, `radiusKm`, `mu`, `orbitAU`, `periodDays`, `phase` (kezdő szög, rad), megjelenési adatok (`color`, `texture`, `kind`, `visualScale`, `ring`, `atmosphere`).
 
-- `PLANETS`: Merkúr … Neptunusz. `SATELLITES`: a Föld Holdja és a Jupiter négy Galilei-holdja; mindegyik megadja a szülőjét (`parentId`) és a keringési sugarát (`orbitRadiusKm`).
+- `PLANETS`: Merkúr … Neptunusz. `SATELLITES`: az ISS, a Föld Holdja és a Jupiter négy Galilei-holdja; mindegyik megadja a szülőjét (`parentId`) és a keringési sugarát (`orbitRadiusKm`). Az ISS (`kind: 'station'`) pályája 51,64°-kal dőlt (`orbitInclinationRad`), sugara a felnagyított Föld felszíne + 3 × 420 km, keringési ideje a Föld `mu` értékéből adódik (kb. 8 óra), hogy a mellé ugró hajó vele együtt keringjen.
 - `ALL_BODIES = [...PLANETS, ...SATELLITES]`.
 - `TARGET_OBJECTS`: a Nap + `ALL_BODIES`, a Naptól mért névleges távolság szerint rendezve; ez adja a célválasztó sorrendjét és a feliratokat is.
 
@@ -84,7 +84,7 @@ Mivel a pozíció az időből zárt alakban számolható, az `updateCelestialPos
 
 ### Ütközés (`resolveCollisions`)
 
-Ha a hajó egy égitest `sugár + 5` km-es körzetébe kerül, a pozíciója a felszín fölé tolódik, és a testbe mutató sebességkomponense megszűnik (a hajó „csúszik" a felszínen, nem pattan vissza).
+Ha a hajó egy égitest megjelenített (`getVisualRadiusKm`) sugarának 1,001-szeresén belülre kerül, a pozíciója a felszín fölé tolódik, és a testbe mutató sebességkomponense megszűnik (a hajó „csúszik" a felszínen, nem pattan vissza). A 0,1%-os ráhagyás (a Földnél kb. 19 km) a gömbháló sík lapjai fölött tartja a kamerát; az ISS-nél ez a valós, kb. 55 m-es sugár.
 
 ## Lekérdezések
 
@@ -100,7 +100,7 @@ Ha a hajó egy égitest `sugár + 5` km-es körzetébe kerül, a pozíciója a f
 ### Ugrás-célpont (`getJumpDestination`)
 
 1. Frissíti az égitestek pozícióját az aktuális időre.
-2. **Közelítési távolság**: `max(5 · sugár, 25 000 km)`; a Napnál 10 millió km.
+2. **Közelítési távolság**: a célpont `approachDistanceKm` értéke (ISS: 0,3 km), egyébként `max(5 · sugár, 25 000 km)`; a Napnál 10 millió km.
 3. A hajó a célpontot a jelenlegi helyétől összekötő egyenesen áll meg: `célpozíció + radiális irány · közelítési távolság`. (Ha a hajó pontosan a célponton van, az irány `+x`.)
 4. **Sebesség**: a célpont keringési sebessége + egy érintőirányú komponens `min(√(mu / távolság), 100)` km/s nagysággal. Az érintő a `±y` vagy `x` tengely és a radiális irány vektoriális szorzata.
 5. Az időtartam `5 s + 5 s · ln(1 + min(AU, 30)) / ln(31)`.
@@ -117,5 +117,5 @@ A `createMotionMeter` az előző képkocka sebességét és kamera-forgatását 
 
 - A pályák körök és közös síkban vannak; nincs excentricitás, inklináció (a Hold függőleges kilengése csak közelítés).
 - A hajó nem hat az égitestekre; N-test szimuláció nincs, az égitestek a pályájukat az idő függvényeként követik.
-- A bolygók megjelenített mérete nagyított (`visualScale`, alapértelmezetten ×3, a gázóriásoknál ×1,25), de az ütközés és a gravitáció a valós `radiusKm` értékkel számol.
+- A bolygók megjelenített mérete nagyított (`visualScale`, alapértelmezetten ×3, a gázóriásoknál ×1,25); a gravitáció a valós `radiusKm` értékkel, az ütközés a megjelenített sugárral (`getVisualRadiusKm`) számol, hogy a hajó ne repülhessen bele a látható gömbbe.
 - A `mu` értékek gravitációs paraméterek (GM, km³/s²); a gravitáció számítása és az ugrás körüli keringési sebesség is közvetlenül ezt használja, további gravitációs állandó nélkül. A kezdeti Föld körüli pálya ezért stabil, de a Hold vonzása kissé torzítja.

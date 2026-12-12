@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ALL_BODIES, MOON, PLANETS, SATELLITES, TARGET_OBJECTS } from './bodies';
+import { ALL_BODIES, MOON, PLANETS, SATELLITES, TARGET_OBJECTS, getVisualRadiusKm } from './bodies';
 import type { CelestialBody, SatelliteBody } from './bodies';
 import {
   AU_KM,
@@ -174,7 +174,7 @@ export function getJumpDestination(state: SimulationState, targetId: string): Ju
   else radialDirection.normalize();
 
   const approachDistance = targetBody
-    ? Math.max(targetBody.radiusKm * 5, 25_000)
+    ? targetBody.approachDistanceKm ?? Math.max(targetBody.radiusKm * 5, 25_000)
     : 10_000_000;
   const shipPosition = targetPosition.clone().addScaledVector(radialDirection, approachDistance);
 
@@ -199,6 +199,8 @@ export function getJumpDurationMs(distanceKm: number): number {
     + distanceProgress * (MAX_JUMP_DURATION_MS - MIN_JUMP_DURATION_MS);
 }
 
+// Keeps the ship above the flat faces of the tessellated body spheres.
+const COLLISION_RADIUS_FACTOR = 1.001;
 const gravityScratch = new THREE.Vector3();
 const bodyOffsetScratch = new THREE.Vector3();
 const sunPosition = new THREE.Vector3();
@@ -246,11 +248,24 @@ export function getSatelliteOrbitOffset(
   const angle = satellite.phase + angularSpeed * time;
   const verticalAmplitude = satellite.verticalAmplitudeKm ?? 0;
   const verticalFrequency = satellite.verticalFrequency ?? 1;
-  return target.set(
+  target.set(
     Math.cos(angle) * satellite.orbitRadiusKm,
     Math.sin(angle * verticalFrequency) * verticalAmplitude,
     Math.sin(angle) * satellite.orbitRadiusKm,
   );
+  return applyOrbitInclination(target, satellite);
+}
+
+export function getSatelliteOrbitNormal(satellite: SatelliteBody, target = new THREE.Vector3()): THREE.Vector3 {
+  return applyOrbitInclination(target.set(0, -1, 0), satellite);
+}
+
+function applyOrbitInclination(vector: THREE.Vector3, body: CelestialBody): THREE.Vector3 {
+  const inclination = body.orbitInclinationRad ?? 0;
+  if (inclination === 0) return vector;
+  const cos = Math.cos(inclination);
+  const sin = Math.sin(inclination);
+  return vector.set(vector.x, vector.y * cos - vector.z * sin, vector.y * sin + vector.z * cos);
 }
 
 function setOrbitPosition(target: THREE.Vector3, body: CelestialBody, time: number): void {
@@ -271,11 +286,11 @@ function getOrbitalVelocity(body: CelestialBody, time: number): THREE.Vector3 {
     const angle = body.phase + angularSpeed * time;
     const verticalAmplitude = body.verticalAmplitudeKm ?? 0;
     const verticalFrequency = body.verticalFrequency ?? 1;
-    return getOrbitalVelocity(parent, time).add(new THREE.Vector3(
+    return getOrbitalVelocity(parent, time).add(applyOrbitInclination(new THREE.Vector3(
       -Math.sin(angle) * angularSpeed * body.orbitRadiusKm,
       Math.cos(angle * verticalFrequency) * angularSpeed * verticalFrequency * verticalAmplitude,
       Math.cos(angle) * angularSpeed * body.orbitRadiusKm,
-    ));
+    ), body));
   }
 
   const angularSpeed = (Math.PI * 2) / (body.periodDays * 86_400);
@@ -307,7 +322,7 @@ function resolveCollisions(state: SimulationState): void {
     const bodyPosition = state.bodyPositions.get(body.id);
     if (!bodyPosition) continue;
     const offset = bodyOffsetScratch.subVectors(state.shipPosition, bodyPosition);
-    const minimumDistance = body.radiusKm + 5;
+    const minimumDistance = getVisualRadiusKm(body) * COLLISION_RADIUS_FACTOR;
     if (offset.lengthSq() >= minimumDistance ** 2) continue;
 
     offset.setLength(minimumDistance);

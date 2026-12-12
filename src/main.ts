@@ -6,6 +6,8 @@ import { smootherStep, turnCameraTowards } from './controls/cameraTurn';
 import { advanceVelocityTrack } from './controls/velocityTrack';
 import {
   createSpaceScene,
+  preloadStationModel,
+  renderSpaceScene,
   resizeSpaceScene,
   setHighlightedOrbit,
   syncBodyMeshes,
@@ -13,6 +15,7 @@ import {
   updateSunTexture,
 } from './scene/createScene';
 import { createShipView } from './scene/shipView';
+import { ISS } from './simulation/bodies';
 import {
   createSimulation,
   advanceSimulation,
@@ -125,6 +128,7 @@ dashboard = createDashboard({
     if (jumpTransition) return;
     const destination = getJumpDestination(simulation, targetId);
     if (!destination) return;
+    if (targetId === ISS.id) preloadStationModel(space);
     centerTransition = null;
     trackTransition = null;
     const now = performance.now();
@@ -237,7 +241,7 @@ function animate(now: number): void {
   );
   space.sun.rotation.y += delta * 0.025;
   space.stars.rotation.y += delta * 0.00015;
-  space.renderer.render(space.scene, space.camera);
+  renderSpaceScene(space);
   shipView.render(space.renderer, externalView);
 
   uiUpdateElapsed += delta;

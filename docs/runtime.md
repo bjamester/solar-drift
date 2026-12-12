@@ -23,7 +23,7 @@ Minden képkockán, a következő sorrendben:
 | 7 | Mozgásmérő | `motionMeter.sample(...)` → `dashboard.updateMotionMeter` |
 | 8 | Jelenet szinkron | `syncBodyMeshes`, `syncMoonOrbit`, `updateBodyLabels`, `updateTargetGuide` |
 | 9 | Dekoratív forgás | A Nap és a csillagmező lassú elforgatása |
-| 10 | Renderelés | `space.renderer.render(...)`, majd `shipView.render(renderer, externalView)` |
+| 10 | Renderelés | `renderSpaceScene(space)` (három mélységtartomány, távolról közelre), majd `shipView.render(renderer, externalView)` |
 | 11 | Telemetria | A DOM-ot terhelő `updateTelemetry` csak kb. 0,1 másodpercenként fut |
 
 ### Az idő kezelése

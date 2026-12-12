@@ -8,15 +8,27 @@ export type CelestialBody = {
   phase: number;
   color: string;
   texture: string;
-  kind: 'rocky' | 'earth' | 'gas' | 'ice' | 'moon';
+  kind: 'rocky' | 'earth' | 'gas' | 'ice' | 'moon' | 'station';
   visualScale?: number;
   ring?: boolean;
   atmosphere?: boolean;
   parentId?: string;
   orbitRadiusKm?: number;
+  orbitInclinationRad?: number;
   verticalAmplitudeKm?: number;
   verticalFrequency?: number;
+  approachDistanceKm?: number;
 };
+
+const DEFAULT_VISUAL_SCALE = 3;
+const MINIMUM_VISUAL_RADIUS_KM = 8_500;
+const MINIMUM_MOON_VISUAL_RADIUS_KM = 4_500;
+
+export function getVisualRadiusKm(body: CelestialBody): number {
+  if (body.kind === 'station') return body.radiusKm;
+  const minimumRadiusKm = body.kind === 'moon' ? MINIMUM_MOON_VISUAL_RADIUS_KM : MINIMUM_VISUAL_RADIUS_KM;
+  return Math.max(body.radiusKm * (body.visualScale ?? DEFAULT_VISUAL_SCALE), minimumRadiusKm);
+}
 
 export type SatelliteBody = CelestialBody & {
   parentId: string;
@@ -110,7 +122,31 @@ export const JUPITER_MOONS: SatelliteBody[] = [
   },
 ];
 
-export const SATELLITES: SatelliteBody[] = [MOON, ...JUPITER_MOONS];
+const EARTH = PLANETS.find((planet) => planet.id === 'earth')!;
+const ISS_ALTITUDE_KM = 420;
+// The altitude is scaled with the enlarged Earth; the period follows Kepler's law,
+// so a ship can fly alongside the station under the simulated gravity.
+const ISS_ORBIT_RADIUS_KM = getVisualRadiusKm(EARTH) + ISS_ALTITUDE_KM * (EARTH.visualScale ?? DEFAULT_VISUAL_SCALE);
+const ISS_PERIOD_SECONDS = 2 * Math.PI * Math.sqrt(ISS_ORBIT_RADIUS_KM ** 3 / EARTH.mu);
+
+export const ISS: SatelliteBody = {
+  id: 'iss',
+  name: 'ISS',
+  radiusKm: 0.055,
+  mu: 0,
+  orbitAU: 1,
+  periodDays: ISS_PERIOD_SECONDS / 86_400,
+  phase: 2.2,
+  color: '#d9dde4',
+  texture: 'iss',
+  kind: 'station',
+  parentId: 'earth',
+  orbitRadiusKm: ISS_ORBIT_RADIUS_KM,
+  orbitInclinationRad: 51.64 * Math.PI / 180,
+  approachDistanceKm: 0.3,
+};
+
+export const SATELLITES: SatelliteBody[] = [ISS, MOON, ...JUPITER_MOONS];
 export const ALL_BODIES = [...PLANETS, ...SATELLITES];
 
 export const TARGET_OBJECTS = [

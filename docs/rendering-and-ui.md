@@ -8,7 +8,7 @@ A `createSpaceScene(canvas)` egy `SpaceScene` objektumot ad vissza (`scene`, `ca
 | --- | --- |
 | Renderer | `antialias`, `high-performance`, pixelarány legfeljebb 2, sRGB kimenet, ACES Filmic tónusleképezés (expozíció 1,05) |
 | Háttér | `#050812` |
-| Kamera | `PerspectiveCamera`, 68° látószög, `near 0,001`, `far 12 000`, Euler-sorrend `YXZ` (az egérforgatás miatt) |
+| Kamera | `PerspectiveCamera`, 68° látószög, Euler-sorrend `YXZ` (az egérforgatás miatt). A `renderSpaceScene` három mélységtartományban rajzol, távolról közelre: 0,001–12 000 egység, majd a mélységpuffer törlése után 1 km–1000 km, végül 1 m–1 km (a közelebbi tartományok 0,2%-kal átfednek a következővel, hogy a határon ne maradjon rés). Egy tartomány legfeljebb kb. 1000-szeres arányt fog át, így a mélységpontosság és a vágósíkok `Float32` pontossága is elegendő; a felszín közelében és az ISS mellett sem vágódik le vagy villog a geometria |
 | Fények | halvány környezeti fény (`0x9aafd8`, 0,32) + pontfény a Nap helyén (intenzitás 5000, `decay 1,15`) – stilizált, a bolygók éjszakai oldalát is látni |
 | Nap | `SphereGeometry(0,696)` (valós méret), `MeshBasicMaterial` (nem kap fényt), additív fényudvar-sprite (`sunGlow`) |
 | Csillagmező | 5600 pont véletlen gömbi eloszlásban, 1500–8000 egység sugárral, enyhe színezéssel; `sizeAttenuation: false` |
@@ -18,11 +18,18 @@ A `createSpaceScene(canvas)` egy `SpaceScene` objektumot ad vissza (`scene`, `ca
 
 ### Égitest-mesh (`createBodyMesh`)
 
-- Sugár: `max(radiusKm · visualScale / KM_PER_UNIT, minimum)`; alapértelmezett `visualScale = 3`, a gázóriásoknál 1,25; a minimum 0,0085 (Holdnál 0,0045), hogy a kis testek is láthatók maradjanak.
+- Sugár: `getVisualRadiusKm(body) / KM_PER_UNIT`, azaz `max(radiusKm · visualScale, minimum)`; alapértelmezett `visualScale = 3`, a gázóriásoknál 1,25; a minimum 8500 km (holdaknál 4500 km), hogy a kis testek is láthatók maradjanak.
+- A gömbök 128×96 szegmensből állnak, hogy alacsony repülésnél a sík lapok az ütközési ráhagyáson belül maradjanak.
 - `MeshStandardMaterial`, a textúra szorzószíne égitestenként felülírható (`bodyColorOverrides`: Hold, Merkúr, Vénusz sötétítése).
 - **Gyűrű** (Szaturnusz, Uránusz): `RingGeometry`, `DoubleSide`, átlátszó, eltérő dőléssel.
 - **Légkör** (Vénusz, Föld): kissé nagyobb, `BackSide` gömb, nagyon halvány színnel.
 - **Felhők** (Föld): 2,5%-kal nagyobb gömb, `earth_clouds.jpg` textúrával.
+
+### Űrállomás (`scene/station.ts`)
+
+- Az ISS (`kind: 'station'`) nem gömb, hanem egy `Group` horgony (`createStation`), amely a szimulációs pozíciót követi; a `bodyObjects` térkép a gömböket és ezt a horgonyt is tartalmazza (címkék, szinkron).
+- A modell (`src/assets/models/iss.glb`, NASA-modell meshopt-tömörítéssel és WebP-textúrákkal, kb. 4,8 MB) lustán töltődik: 5000 km-en belül, vagy ugrás indításakor (`preloadStationModel`). A `GLTFLoader` és a meshopt-dekóder dinamikus importtal külön darabba kerül.
+- Valós méretű (méter → egység: 1e-9), ezért csak 400 km-en belül látható; a tájolás: rácsszerkezet a pálya normálisa mentén, modulsor a haladási irányban, felső oldal a Föld felől kifelé.
 
 ### Szinkron minden képkockán
 

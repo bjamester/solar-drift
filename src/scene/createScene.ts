@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { MOON, PLANETS, SATELLITES } from '../simulation/bodies';
+import { MOON, PLANETS, SATELLITES, getVisualRadiusKm } from '../simulation/bodies';
 import type { CelestialBody } from '../simulation/bodies';
 import { AU_KM, KM_PER_UNIT } from '../simulation/constants';
 import { getSatelliteOrbitOffset } from '../simulation/physics';
+import { createStation, requestStationModel, updateStation } from './station';
+import type { Station } from './station';
 import { createPlanetTexture, createSunGlowTexture, loadPlanetTexture, loadCloudTexture } from './textures';
 
 type SatelliteOrbit = THREE.Line<THREE.BufferGeometry, THREE.LineBasicMaterial>;
@@ -17,12 +19,25 @@ export type SpaceScene = {
   sunGlow: THREE.Sprite;
   stars: THREE.Points;
   bodyMeshes: Map<string, BodyMesh>;
+  bodyObjects: Map<string, THREE.Object3D>;
+  station: Station;
   orbitLines: Map<string, THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial>>;
   moonOrbit: SatelliteOrbit;
   satelliteOrbits: Map<string, SatelliteOrbit>;
 };
 
 const SUN_TEXTURE_LOAD_DISTANCE_KM = 50_000_000;
+// The scene is drawn in consecutive depth ranges, from far to near, so that both
+// distant planets and objects a few metres away keep enough depth precision.
+// Each range spans at most ~1000x, which also keeps the float32 clip planes exact.
+const CAMERA_NEAR = 1e-9;
+const CAMERA_FAR = 12_000;
+const DEPTH_PASS_SPLITS = [1e-3, 1e-6] as const;
+// Nearer passes reach slightly beyond the next split to avoid a gap at the seam.
+const DEPTH_PASS_OVERLAP = 1.002;
+// Dense enough that the flat faces stay within the collision margin when flying low.
+const BODY_WIDTH_SEGMENTS = 128;
+const BODY_HEIGHT_SEGMENTS = 96;
 const moonOffsetScratch = new THREE.Vector3();
 
 export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
@@ -36,7 +51,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#050812');
 
-  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.001, 12_000);
+  const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, CAMERA_NEAR, CAMERA_FAR);
   camera.rotation.order = 'YXZ';
 
   scene.add(new THREE.AmbientLight(0x9aafd8, 0.32));
@@ -68,6 +83,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
   scene.add(createAsteroidBelt());
 
   const bodyMeshes = new Map<string, BodyMesh>();
+  const bodyObjects = new Map<string, THREE.Object3D>();
   const orbitLines = new Map<string, THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial>>();
   for (const body of PLANETS) {
     const orbitRadius = body.orbitAU * AU_KM / KM_PER_UNIT;
@@ -76,19 +92,29 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
     scene.add(orbit);
     const mesh = createBodyMesh(body, anisotropy);
     bodyMeshes.set(body.id, mesh);
+    bodyObjects.set(body.id, mesh);
     scene.add(mesh);
   }
 
+  let station: Station | null = null;
   const satelliteOrbits = new Map<string, SatelliteOrbit>();
   for (const satellite of SATELLITES) {
-    const mesh = createBodyMesh(satellite, anisotropy);
-    bodyMeshes.set(satellite.id, mesh);
-    scene.add(mesh);
+    if (satellite.kind === 'station') {
+      station = createStation(satellite);
+      bodyObjects.set(satellite.id, station.anchor);
+      scene.add(station.anchor);
+    } else {
+      const mesh = createBodyMesh(satellite, anisotropy);
+      bodyMeshes.set(satellite.id, mesh);
+      bodyObjects.set(satellite.id, mesh);
+      scene.add(mesh);
+    }
 
     const orbit = createSatelliteOrbitLine(satellite.color);
     satelliteOrbits.set(satellite.id, orbit);
     scene.add(orbit);
   }
+  if (!station) throw new Error('Nem található űrállomás az égitestek között.');
 
   const moonOrbit = satelliteOrbits.get(MOON.id)!;
   return {
@@ -100,10 +126,46 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
     sunGlow,
     stars,
     bodyMeshes,
+    bodyObjects,
+    station,
     orbitLines,
     moonOrbit,
     satelliteOrbits,
   };
+}
+
+export function renderSpaceScene(space: SpaceScene): void {
+  const { renderer, scene, camera } = space;
+  setCameraDepthRange(camera, DEPTH_PASS_SPLITS[0], CAMERA_FAR);
+  renderer.render(scene, camera);
+
+  // A colour background forces a full clear even with autoClear off, which would
+  // erase the previous passes, so it is detached for the nearer passes.
+  const autoClear = renderer.autoClear;
+  const background = scene.background;
+  renderer.autoClear = false;
+  scene.background = null;
+  for (let index = 0; index < DEPTH_PASS_SPLITS.length; index += 1) {
+    const near = DEPTH_PASS_SPLITS[index + 1] ?? CAMERA_NEAR;
+    renderer.clearDepth();
+    setCameraDepthRange(camera, near, DEPTH_PASS_SPLITS[index] * DEPTH_PASS_OVERLAP);
+    renderer.render(scene, camera);
+  }
+  scene.background = background;
+  renderer.autoClear = autoClear;
+
+  // Restore the full range for label projection and other camera users.
+  setCameraDepthRange(camera, CAMERA_NEAR, CAMERA_FAR);
+}
+
+function setCameraDepthRange(camera: THREE.PerspectiveCamera, near: number, far: number): void {
+  camera.near = near;
+  camera.far = far;
+  camera.updateProjectionMatrix();
+}
+
+export function preloadStationModel(space: SpaceScene): void {
+  requestStationModel(space.station, space.renderer.capabilities.getMaxAnisotropy());
 }
 
 export function updateSunTexture(space: SpaceScene): void {
@@ -159,9 +221,13 @@ export function syncMoonOrbit(space: SpaceScene, positions: Map<string, THREE.Ve
 }
 
 export function syncBodyMeshes(space: SpaceScene, positions: Map<string, THREE.Vector3>): void {
-  for (const [id, mesh] of space.bodyMeshes) {
+  for (const [id, object] of space.bodyObjects) {
     const position = positions.get(id);
-    if (position) mesh.position.copy(position).divideScalar(KM_PER_UNIT);
+    if (position) object.position.copy(position).divideScalar(KM_PER_UNIT);
+  }
+  const stationParent = space.bodyObjects.get(space.station.parentId);
+  if (stationParent) {
+    updateStation(space.station, stationParent.position, space.camera, space.renderer.capabilities.getMaxAnisotropy());
   }
 }
 
@@ -173,9 +239,7 @@ export function resizeSpaceScene(space: SpaceScene): void {
 }
 
 function createBodyMesh(body: CelestialBody, anisotropy: number): BodyMesh {
-  const visualScale = body.visualScale ?? 3;
-  const minimumRadius = body.kind === 'moon' ? 0.0045 : 0.0085;
-  const radius = Math.max(body.radiusKm * visualScale / KM_PER_UNIT, minimumRadius);
+  const radius = getVisualRadiusKm(body) / KM_PER_UNIT;
   const bodyColorOverrides: Record<string, string> = {
     mercury: '#939393',
     venus: '#a89370',
@@ -191,7 +255,7 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): BodyMesh {
     material.map = texture;
     material.needsUpdate = true;
   });
-  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 36), material);
+  const mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, BODY_WIDTH_SEGMENTS, BODY_HEIGHT_SEGMENTS), material);
   mesh.name = body.name;
 
   if (body.ring) {
@@ -266,7 +330,7 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): BodyMesh {
     });
 
     const cloudMesh = new THREE.Mesh(
-      new THREE.SphereGeometry(cloudRadius, 48, 36),
+      new THREE.SphereGeometry(cloudRadius, BODY_WIDTH_SEGMENTS, BODY_HEIGHT_SEGMENTS),
       cloudMaterial,
     );
     mesh.add(cloudMesh);

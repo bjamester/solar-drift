@@ -18,6 +18,8 @@ A Jupiter Galilei-holdjainak 4096×2048 pixeles textúrái az [USGS Astrogeology
 - [Ganümédész — Voyager/Galileo SSI monokróm globális mozaik, 1 km/pixel](https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_global_mosaic_1km)
 - [Kallisztó — Galileo/Voyager egyszerű hengeres globális térkép](https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_simple_cylindrical_global_map)
 
+A Nemzetközi Űrállomás 3D-modellje a [NASA Visualization Technology Applications and Development (VTAD)](https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/i/ISS_stationary.glb) nyilvános `ISS_stationary.glb` modelljének optimalizált változata (meshopt-geometriatömörítés, legfeljebb 1024 pixeles WebP-textúrák; 44,5 MB helyett kb. 4,8 MB). A modell csak akkor töltődik be, ha a hajó 5000 km-en belül van az állomástól, vagy ugrás indul hozzá.
+
 ## Indítás
 
 ```sh
@@ -50,7 +52,7 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 - A repülési adatok fejlécében lévő `››` gombbal a vezérlőpanel összecsukható; a `‹‹` gombbal újra megnyílik.
 - A látótérben a legfeljebb tíz legközelebbi égitest neve a helyén jelenik meg.
 - Kiválasztott égitest esetén a bal oldali `i` gombbal vagy az `I` billentyűvel nyitható meg és zárható be a forrásokat is tartalmazó ismertető.
-- A célmezőben a Nap, a bolygók, a Hold és a  Jupiter négy Galilei-holdja választható ki a Naptól mért távolságuk szerinti listából; a Galilei-holdak behúzva, a Jupiter alatt jelennek meg. A képernyőn iránymutató és távolság jelenik meg. A `J` (Jump) gomb 5–10 másodperces, a távolságtól függő animációval biztonságos közelségbe visz; `Shift` nyomva tartásával az ugrás háromszor gyorsabb. Az első 2 másodpercben a kamera a célra fordul.
+- A célmezőben a Nap, a bolygók, a Hold, a Jupiter négy Galilei-holdja és a Nemzetközi Űrállomás (ISS) választható ki a Naptól mért távolságuk szerinti listából; a holdak és az ISS behúzva, a saját bolygójuk alatt jelennek meg. A képernyőn iránymutató és távolság jelenik meg (1 km alatt méterben). A `J` (Jump) gomb 5–10 másodperces, a távolságtól függő animációval biztonságos közelségbe visz; `Shift` nyomva tartásával az ugrás háromszor gyorsabb. Az első 2 másodpercben a kamera a célra fordul.
 - `J`: ugrás a célponthoz; `Shift` + `J`: gyorsított ugrás. A `T` (Track) gomb vagy billentyű 2 másodperc alatt igazítja a sebességet a kiválasztott célpont aktuális sebességéhez; utána a további mozgást ismét a szimuláció határozza meg. Célváltás vagy ugrás megszakítja az igazítást.
 - `C` (Center): a kamera hang nélkül, fokozatosan a kiválasztott célpont felé fordul; a szimuláció közben tovább működik.
 - `L`: a kijelölt célpont melletti adatpanel elrejtése vagy megjelenítése; az irányjelző látható marad.
@@ -60,7 +62,9 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 
 ## Fizikai modell
 
-A hajó mozgását a Nap, a bolygók és a Hold gravitációja, valamint a hajtómű tolóereje befolyásolja. A bolygók Nap körüli pályája egyszerűsített, kör alakú pályamodell; a megjelenített bolygóméretek a láthatóság érdekében nagyítottak, a valódi távolságok és a hajó sebessége viszont kilométerben, illetve km/s-ban szerepelnek.
+A hajó mozgását a Nap, a bolygók és a Hold gravitációja, valamint a hajtómű tolóereje befolyásolja. A bolygók Nap körüli pályája egyszerűsített, kör alakú pályamodell; a megjelenített bolygóméretek a láthatóság érdekében nagyítottak, a valódi távolságok és a hajó sebessége viszont kilométerben, illetve km/s-ban szerepelnek. Az ütközés a megjelenített (nagyított) felszínnel számol, így az égitestek felszínéig – a Földnél kb. 20 km-ig – le lehet ereszkedni anélkül, hogy a felszín kilyukadna.
+
+Az ISS valós méretű, 51,6°-os hajlású pályán kering a Föld körül. A pálya magassága a nagyított Földhöz igazodik (3 × 420 km), ezért egy keringés kb. 8 óra; így az állomás mellé ugró hajó vele együtt kering. Az ugrás 300 m-re visz az állomás mellé; a modell kb. 400 km-en belül látható, távolabbról csak a címkéje jelzi a helyét.
 
 A bolygók megvilágítása a jobb láthatóság érdekében stilizált: a napfény tompított, az éjszakai oldalt pedig környezeti fény világosítja.
 

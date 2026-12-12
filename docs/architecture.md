@@ -83,7 +83,7 @@ A **szimuláció nem kezel DOM-elemeket és Three.js-meshek-et**. Az állapotot 
 
 ## Fontos tervezési döntések
 
-1. **Két léptékű koordináta-rendszer.** A fizika km-ben számol (dupla pontosságú `number`), a jelenet millió km-es egységekben, hogy a `Float32` GPU-pontosság és a kamera `near/far` (0,001 / 12 000) kezelhető maradjon. Átváltás: `KM_PER_UNIT`.
+1. **Két léptékű koordináta-rendszer.** A fizika km-ben számol (dupla pontosságú `number`), a jelenet millió km-es egységekben, hogy a `Float32` GPU-pontosság kezelhető maradjon; a kamera három mélységtartományban rajzol (`near/far` 0,001 / 12 000, 1e-6 / 0,001, 1e-9 / 1e-6). Átváltás: `KM_PER_UNIT`.
 2. **Kör alakú, analitikus pályák.** A bolygók pozícióját az idő zárt képlete adja (nem integrált), így a pozíció bármely időpontban számolható (pályavonal, Track-sebesség), és az időlépték változtatása nem halmoz hibát.
 3. **Hajó és pilótafülke külön réteg.** A csillagászati lépték miatt a hajó nem méretarányos; saját `Scene` + `PerspectiveCamera`, a fő jelenet után, `clearDepth` hívással rajzolva, így az égitestek nem takarják el.
 4. **Ugrás = animáció, nem fizika.** Ugrás közben a szimuláció szünetel, a hajó pozícióját `lerp` + `smootherStep` adja, a végén a célhoz tartozó pozíció és keringési sebesség íródik az állapotba.
