@@ -94,12 +94,13 @@ export function createStarship(anisotropy: number): Starship {
  * Places the ship at the camera position with the camera orientation. In the
  * external view the camera is then moved behind the ship to the chase position.
  */
-export function updateStarshipPose(starship: Starship, camera: THREE.Camera, external: boolean): void {
-  starship.root.visible = external;
-  if (!external) return;
+export function updateStarshipPose(starship: Starship, camera: THREE.Camera, externalProgress: number): void {
+  starship.root.visible = externalProgress >= 0.5;
+  if (externalProgress <= 0) return;
   starship.root.position.copy(camera.position);
   starship.root.quaternion.copy(camera.quaternion);
-  chaseOffsetScratch.copy(CHASE_OFFSET_M).applyQuaternion(camera.quaternion).divideScalar(METERS_PER_UNIT);
+  chaseOffsetScratch.copy(CHASE_OFFSET_M).multiplyScalar(externalProgress)
+    .applyQuaternion(camera.quaternion).divideScalar(METERS_PER_UNIT);
   camera.position.add(chaseOffsetScratch);
 }
 

@@ -15,7 +15,7 @@ import {
   updateSunTexture,
 } from './scene/createScene';
 import { createCockpitView } from './scene/cockpitView';
-import { updateSkyDome } from './scene/skyDome';
+import { toggleSkyGlow, updateSkyDome } from './scene/skyDome';
 import { createStarship, updateStarshipEngines, updateStarshipPose } from './scene/starship';
 import { ISS } from './simulation/bodies';
 import {
@@ -42,6 +42,15 @@ type JumpTransition = {
   startRotation: THREE.Quaternion;
   destination: JumpDestination;
 };
+
+type ViewTransition = {
+  startedAt: number;
+  startProgress: number;
+  targetProgress: number;
+};
+
+const VIEW_TRANSITION_DURATION_MS = JUMP_TURN_DURATION_MS;
+const EXTERNAL_VIEW_THRESHOLD = 0.5;
 
 const app = document.querySelector<HTMLElement>('#space')!;
 const blockStartupKeys = (event: KeyboardEvent): void => event.stopPropagation();
@@ -70,6 +79,8 @@ let jumpTransition: JumpTransition | null = null;
 let centerTransition: { startedAt: number; targetId: string; startRotation: THREE.Quaternion } | null = null;
 let trackTransition: { startedAt: number; targetId: string; progress: number } | null = null;
 let externalView = false;
+let externalViewProgress = 0;
+let viewTransition: ViewTransition | null = null;
 let soundEnabled = true;
 let nightLightLevel = 2;
 let dashboard: Dashboard;
@@ -121,13 +132,21 @@ dashboard = createDashboard({
     dashboard.setOrbitVisible(orbitVisible, selectedTargetId);
   },
   onViewToggle: () => {
+    const now = performance.now();
+    if (viewTransition) externalViewProgress = getViewTransitionProgress(viewTransition, now);
     externalView = !externalView;
+    viewTransition = {
+      startedAt: now,
+      startProgress: externalViewProgress,
+      targetProgress: externalView ? 1 : 0,
+    };
     dashboard.setExternalView(externalView);
   },
   onNightLightsCycle: () => {
     nightLightLevel = (nightLightLevel + 1) % nightLightLevels.length;
     earthMaterial.emissiveIntensity = nightLightLevels[nightLightLevel];
   },
+  onSkyGlowToggle: () => toggleSkyGlow(space.sky),
   onJump: (targetId, fast) => {
     if (jumpTransition) return;
     const destination = getJumpDestination(simulation, targetId);
@@ -225,7 +244,14 @@ function animate(now: number): void {
       centerTransition = null;
     }
   }
-  updateStarshipPose(starship, space.camera, externalView);
+  if (viewTransition) {
+    externalViewProgress = getViewTransitionProgress(viewTransition, now);
+    if (now - viewTransition.startedAt >= VIEW_TRANSITION_DURATION_MS) {
+      externalViewProgress = viewTransition.targetProgress;
+      viewTransition = null;
+    }
+  }
+  updateStarshipPose(starship, space.camera, externalViewProgress);
   const motion = motionMeter.sample(
     simulation.shipVelocity,
     space.camera.quaternion,
@@ -247,13 +273,18 @@ function animate(now: number): void {
   space.sun.rotation.y += delta * 0.025;
   updateSkyDome(space.sky, space.camera.position, delta);
   renderSpaceScene(space);
-  if (!externalView) cockpitView.render(space.renderer);
+  if (externalViewProgress < EXTERNAL_VIEW_THRESHOLD) cockpitView.render(space.renderer);
 
   uiUpdateElapsed += delta;
   if (uiUpdateElapsed > 0.1) {
     dashboard.updateTelemetry(getTelemetry(simulation, selectedTargetId));
     uiUpdateElapsed = 0;
   }
+}
+
+function getViewTransitionProgress(transition: ViewTransition, now: number): number {
+  const progress = THREE.MathUtils.clamp((now - transition.startedAt) / VIEW_TRANSITION_DURATION_MS, 0, 1);
+  return THREE.MathUtils.lerp(transition.startProgress, transition.targetProgress, smootherStep(progress));
 }
 
 function advanceJumpTransition(transition: JumpTransition, now: number): void {

@@ -89,7 +89,8 @@ A tolóerő-irány a kamera aktuális forgatása szerint, a világ keretében ke
 | --- | --- | --- |
 | `?` | Súgó ki/be | – |
 | `P` | Szünet | nincs ugrás |
-| `V` | Belső/külső nézet | – |
+| `V` | Belső/külső nézet váltása (2 s, simított átmenet) | – |
+| `M` | Tejút fénylése és ködök ki/be; a csillagok változatlanul láthatók | – |
 | `1`–`5` | Idősebesség | nincs ugrás |
 | `I` | Ismertető ki/be | van cél |
 | `L` | Irányjelző címkéje ki/be | van cél |

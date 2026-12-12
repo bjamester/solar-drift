@@ -12,6 +12,7 @@ type DashboardCallbacks = {
   onSoundToggle: () => void;
   onViewToggle: () => void;
   onNightLightsCycle: () => void;
+  onSkyGlowToggle: () => void;
   onTargetChange: (targetId: string | null) => void;
   onJump: (targetId: string, fast: boolean) => void;
   onTrack: (targetId: string) => void;
@@ -319,6 +320,15 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
     ) {
       event.preventDefault();
       callbacks.onNightLightsCycle();
+    }
+    if (
+      event.code === 'KeyM' && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey
+      && !(event.target instanceof HTMLInputElement && event.target.type !== 'range')
+      && !(event.target instanceof HTMLTextAreaElement)
+      && !(event.target instanceof HTMLElement && event.target.isContentEditable)
+    ) {
+      event.preventDefault();
+      callbacks.onSkyGlowToggle();
     }
     if (
       !jumping && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey

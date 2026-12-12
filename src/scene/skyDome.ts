@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 
 type StarPoints = THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial>;
+type GalacticGlow = THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
 
 /** Stars, Milky Way and nebulae, drawn as an infinitely distant sky that follows the camera. */
 export type SkyDome = {
   root: THREE.Group;
   stars: StarPoints;
+  glow: GalacticGlow;
 };
 
 type StarBuffers = {
@@ -49,7 +51,7 @@ const GALACTIC_NORMAL = new THREE.Vector3(0.62, 0.5, -0.6).normalize();
 const GALACTIC_CENTER = new THREE.Vector3(0.7, 0, 0.72).projectOnPlane(GALACTIC_NORMAL).normalize();
 const GALACTIC_SIDE = new THREE.Vector3().crossVectors(GALACTIC_NORMAL, GALACTIC_CENTER);
 
-const MILKY_WAY_STAR_COUNT = 30_000;
+const MILKY_WAY_STAR_COUNT = 35_000;
 // Share of stars sampled around the galactic bulge rather than evenly along the band.
 const MILKY_WAY_BULGE_SHARE = 0.4;
 const MILKY_WAY_BULGE_SPREAD = 0.6;
@@ -230,7 +232,11 @@ export function createSkyDome(pixelRatio: number): SkyDome {
   glow.renderOrder = -2;
   stars.renderOrder = -1;
   root.add(glow, stars);
-  return { root, stars };
+  return { root, stars, glow };
+}
+
+export function toggleSkyGlow(sky: SkyDome): void {
+  sky.glow.visible = !sky.glow.visible;
 }
 
 export function updateSkyDome(sky: SkyDome, cameraPosition: THREE.Vector3, delta: number): void {
@@ -384,7 +390,7 @@ function setGalacticDirection(target: THREE.Vector3, longitude: number, latitude
     .addScaledVector(GALACTIC_NORMAL, Math.sin(latitude));
 }
 
-function createGalacticGlow(): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
+function createGalacticGlow(): GalacticGlow {
   const material = new THREE.ShaderMaterial({
     uniforms: {
       uGalacticNormal: { value: GALACTIC_NORMAL },

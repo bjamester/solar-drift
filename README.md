@@ -46,8 +46,9 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 - `Space` / `Ctrl`: emelkedés / süllyedés.
 - `Shift`: erősebb hajtás; `X`: fékezés.
 - `Esc`: egérkurzor visszaengedése; `P`: szimuláció szüneteltetése.
-- `V` vagy a felső nézetváltó gomb: váltás a belső pilótafülke és a hajót hátulról-felülről mutató külső Starship-nézet között.
+- `V` vagy a felső nézetváltó gomb: 2 másodperces, fokozatos váltás a belső pilótafülke és a hajót hátulról-felülről mutató külső Starship-nézet között.
 - `N`: a Föld éjszakai városfényeinek váltása kikapcsolt, közepes és teljes erősség között; induláskor teljes erősségűek.
+- `M`: a Tejút fénylésének és a ködöknek a ki- és bekapcsolása; a csillagok mindig láthatók maradnak.
 - A felső Hang gombbal az ugrás és a hajtómű hangja némítható. A hangok az első vezérlési művelet után indulnak el a böngésző szabályai szerint.
 - `1` / `2` / `3` / `4` / `5`: idősebesség beállítása 1× / 10× / 100× / 1000× / 5000× értékre.
 - A súgó a `?` gombbal nyitható meg, az idősebesség pedig a panelen állítható.
