@@ -15,6 +15,7 @@ import {
   updateSunTexture,
 } from './scene/createScene';
 import { createCockpitView } from './scene/cockpitView';
+import { updateSkyDome } from './scene/skyDome';
 import { createStarship, updateStarshipEngines, updateStarshipPose } from './scene/starship';
 import { ISS } from './simulation/bodies';
 import {
@@ -244,7 +245,7 @@ function animate(now: number): void {
     space.camera,
   );
   space.sun.rotation.y += delta * 0.025;
-  space.stars.rotation.y += delta * 0.00015;
+  updateSkyDome(space.sky, space.camera.position, delta);
   renderSpaceScene(space);
   if (!externalView) cockpitView.render(space.renderer);
 

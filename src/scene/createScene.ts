@@ -3,6 +3,8 @@ import { MOON, PLANETS, SATELLITES, getVisualRadiusKm } from '../simulation/bodi
 import type { CelestialBody } from '../simulation/bodies';
 import { AU_KM, KM_PER_UNIT } from '../simulation/constants';
 import { getSatelliteOrbitOffset } from '../simulation/physics';
+import { createSkyDome, setSkyDomePixelRatio } from './skyDome';
+import type { SkyDome } from './skyDome';
 import { createStation, requestStationModel, updateStation } from './station';
 import type { Station } from './station';
 import { createPlanetTexture, createSunGlowTexture, loadPlanetTexture, loadCloudTexture } from './textures';
@@ -17,7 +19,7 @@ export type SpaceScene = {
   sun: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
   sunTextureRequested: boolean;
   sunGlow: THREE.Sprite;
-  stars: THREE.Points;
+  sky: SkyDome;
   bodyMeshes: Map<string, BodyMesh>;
   bodyObjects: Map<string, THREE.Object3D>;
   station: Station;
@@ -78,8 +80,8 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
   sunGlow.scale.set(42, 42, 1);
   scene.add(sunGlow);
 
-  const stars = createStarField();
-  scene.add(stars);
+  const sky = createSkyDome(renderer.getPixelRatio());
+  scene.add(sky.root);
   scene.add(createAsteroidBelt());
 
   const bodyMeshes = new Map<string, BodyMesh>();
@@ -124,7 +126,7 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
     sun,
     sunTextureRequested: false,
     sunGlow,
-    stars,
+    sky,
     bodyMeshes,
     bodyObjects,
     station,
@@ -236,6 +238,7 @@ export function resizeSpaceScene(space: SpaceScene): void {
   space.camera.updateProjectionMatrix();
   space.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   space.renderer.setSize(window.innerWidth, window.innerHeight);
+  setSkyDomePixelRatio(space.sky, space.renderer.getPixelRatio());
 }
 
 function createBodyMesh(body: CelestialBody, anisotropy: number): BodyMesh {
@@ -243,11 +246,12 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): BodyMesh {
   const bodyColorOverrides: Record<string, string> = {
     mercury: '#939393',
     venus: '#a89370',
+    earth: '#93a7ca',
   };
   const material = new THREE.MeshStandardMaterial({
     map: createPlanetTexture(body.texture, body.color, anisotropy),
-    color: bodyColorOverrides[body.id] ?? '#ffffff',
-    roughness: body.kind === 'gas' ? 0.78 : 0.92,
+    color: bodyColorOverrides[body.id] ?? '#9d9d9d',
+    roughness: body.kind === 'gas' ? 0.58 : 0.82,
     metalness: 0.02,
   });
   loadPlanetTexture(body.texture, anisotropy, (texture) => {
@@ -318,8 +322,8 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): BodyMesh {
     const cloudMaterial = new THREE.MeshBasicMaterial({
       color: '#ffffff',
       transparent: true,
-      opacity: 0.35,
-      depthWrite: false,
+      opacity: 0.45,
+      depthWrite: true,
       visible: false,
     });
     
@@ -362,34 +366,6 @@ function createSatelliteOrbitLine(color: string): SatelliteOrbit {
   orbit.visible = false;
   orbit.frustumCulled = false;
   return orbit;
-}
-
-function createStarField(): THREE.Points {
-  const count = 5600;
-  const geometry = new THREE.BufferGeometry();
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  for (let i = 0; i < count; i += 1) {
-    const radius = 1500 + Math.random() * 6500;
-    const theta = Math.random() * Math.PI * 2;
-    const phi = Math.acos(2 * Math.random() - 1);
-    positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
-    positions[i * 3 + 1] = radius * Math.cos(phi);
-    positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
-    const tint = Math.random();
-    colors[i * 3] = tint < 0.16 ? 0.58 : 0.76 + Math.random() * 0.24;
-    colors[i * 3 + 1] = tint < 0.16 ? 0.72 : 0.82 + Math.random() * 0.18;
-    colors[i * 3 + 2] = tint > 0.82 ? 1 : 0.92 + Math.random() * 0.08;
-  }
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  return new THREE.Points(geometry, new THREE.PointsMaterial({
-    size: 2.1,
-    sizeAttenuation: false,
-    vertexColors: true,
-    transparent: true,
-    opacity: 0.82,
-  }));
 }
 
 function createAsteroidBelt(): THREE.Points {

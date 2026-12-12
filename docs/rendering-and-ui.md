@@ -2,7 +2,7 @@
 
 ## Fő jelenet ([`scene/createScene.ts`](../src/scene/createScene.ts))
 
-A `createSpaceScene(canvas)` egy `SpaceScene` objektumot ad vissza (`scene`, `camera`, `renderer`, `sun`, `sunGlow`, `stars`, `bodyMeshes`, `orbitLines`, `moonOrbit`).
+A `createSpaceScene(canvas)` egy `SpaceScene` objektumot ad vissza (`scene`, `camera`, `renderer`, `sun`, `sunGlow`, `sky`, `bodyMeshes`, `orbitLines`, `moonOrbit`).
 
 | Elem | Beállítás |
 | --- | --- |
@@ -11,7 +11,7 @@ A `createSpaceScene(canvas)` egy `SpaceScene` objektumot ad vissza (`scene`, `ca
 | Kamera | `PerspectiveCamera`, 68° látószög, Euler-sorrend `YXZ` (az egérforgatás miatt). A `renderSpaceScene` három mélységtartományban rajzol, távolról közelre: 0,001–12 000 egység, majd a mélységpuffer törlése után 1 km–1000 km, végül 1 m–1 km (a közelebbi tartományok 0,2%-kal átfednek a következővel, hogy a határon ne maradjon rés). Egy tartomány legfeljebb kb. 1000-szeres arányt fog át, így a mélységpontosság és a vágósíkok `Float32` pontossága is elegendő; a felszín közelében és az ISS mellett sem vágódik le vagy villog a geometria |
 | Fények | halvány környezeti fény (`0x9aafd8`, 0,32) + pontfény a Nap helyén (intenzitás 5000, `decay 1,15`) – stilizált, a bolygók éjszakai oldalát is látni |
 | Nap | `SphereGeometry(0,696)` (valós méret), `MeshBasicMaterial` (nem kap fényt), additív fényudvar-sprite (`sunGlow`) |
-| Csillagmező | 5600 pont véletlen gömbi eloszlásban, 1500–8000 egység sugárral, enyhe színezéssel; `sizeAttenuation: false` |
+| Égbolt ([`scene/skyDome.ts`](../src/scene/skyDome.ts)) | Végtelen távoli égboltként minden képkockán a kamera helyére kerül (`updateSkyDome`), így mozgáskor nincs parallaxis, és a távoli bolygóknál sem vágja le a távoli vágósík; a csillagok 10 000–10 800, a fénylés 11 200 egység sugáron van. Az átlátszó objektumok közül elsőként rajzolódik (`renderOrder` −2/−1), mélységírás nélkül, ezért mélységet író átlátszó réteg nem takarhatja ki. **Csillagmező**: 5600 csillag, saját pontshaderrel: minden csillag látszó fényességet kap (−1,5 … 6,5 magnitúdó, a halványabbakból magnitúdónként kb. 2,8× több), ebből adódik a fényessége, a mérete, valamint a fényesebbek lágy fényudvara és négyágú diffrakciós fénytüskéi; a színe a színképosztályok (B, A, F, G, K, M) gyakorisága szerint kékesfehértől narancsig változik. **Tejút**: 110 000 halvány csillag a galaktikus sávban (az ekliptikához kb. 60°-ban dől), a középpont felé vastagabb és melegebb tónusú, csillagfelhőkbe csomósodik, és egy sötét porsáv (Nagy Hasadék) osztja ketté. Alatta halvány, zajjal tagolt shader-fénylés adja a fel nem bontott csillagfényt, ugyanazzal a porsávval. **Ködök**: egy rózsaszínes emissziós köd a sávban és egy kékes-ibolyás köd mellette. Additív keverés, a csillagméret képernyőpixelben (`uPixelRatio`) |
 | Aszteroidaöv | 2600 pont 2,05–3,3 AU között, függőlegesen ±0,425 egység szórással |
 | Pályavonalak | bolygónként egy 361 pontos `LineLoop`, alapból halvány (0,18 átlátszóság) |
 | Égitest-meshek | lásd lent |

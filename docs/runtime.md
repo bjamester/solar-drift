@@ -22,7 +22,7 @@ Minden képkockán, a következő sorrendben:
 | 6 | Kamera pozíció és tájolás | A pozíció a hajó pozíciója / `KM_PER_UNIT`; ugrásnál a célra nézés, különben Center (ha aktív); ezután az `updateStarshipPose` külső nézetben a hajót ide helyezi, a kamerát pedig mögé és fölé tolja |
 | 7 | Mozgásmérő | `motionMeter.sample(...)` → `dashboard.updateMotionMeter` |
 | 8 | Jelenet szinkron | `syncBodyMeshes`, `syncMoonOrbit`, `updateBodyLabels`, `updateTargetGuide` |
-| 9 | Dekoratív forgás | A Nap és a csillagmező lassú elforgatása |
+| 9 | Égbolt és dekoratív forgás | A Nap lassú forgása; az égbolt (`updateSkyDome`) a kamera helyére kerül és lassan elfordul |
 | 10 | Renderelés | `renderSpaceScene(space)` (három mélységtartomány, távolról közelre; a Starship a legközelebbiben), majd belső nézetben `cockpitView.render(renderer)` |
 | 11 | Telemetria | A DOM-ot terhelő `updateTelemetry` csak kb. 0,1 másodpercenként fut |
 

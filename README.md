@@ -77,6 +77,7 @@ Az űrhajó egy valós méretű, 50 m hosszú SpaceX Starship, amely a fő 3D-je
 - `src/main.ts`: az alkalmazás összeállítása és a renderelési ciklus.
 - `src/simulation/`: bolygóadatok, fizikai modell és szimulációs állapot.
 - `src/scene/`: Three.js-jelenet, égitestek és textúrák betöltése.
+- `src/scene/skyDome.ts`: a kamerát követő égbolt – csillagok, Tejút és távoli ködök.
 - `src/scene/starship.ts`: a Starship modellje, hajtóművei, manőverező fúvókái és a külső nézet kamerája.
 - `src/scene/enginePlume.ts`: a hajtóműcsóvák shadere.
 - `src/scene/bakeSkinning.ts`: a csontozott modell statikus hálóvá sütése a pontos megjelenítéshez.

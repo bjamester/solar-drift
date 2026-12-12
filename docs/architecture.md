@@ -61,7 +61,8 @@ A **szimuláció nem kezel DOM-elemeket és Three.js-meshek-et**. Az állapotot 
 ### `src/scene/`
 | Fájl | Tartalom |
 | --- | --- |
-| `createScene.ts` | `createSpaceScene`, `syncBodyMeshes`, `syncMoonOrbit`, `setHighlightedOrbit`, `resizeSpaceScene`; csillagmező, aszteroidaöv, pályák |
+| `createScene.ts` | `createSpaceScene`, `syncBodyMeshes`, `syncMoonOrbit`, `setHighlightedOrbit`, `resizeSpaceScene`; aszteroidaöv, pályák |
+| `skyDome.ts` | A kamerát követő égbolt: csillagmező, csillagokból álló Tejút, galaktikus fénylés és ködök (`createSkyDome`, `updateSkyDome`) |
 | `starship.ts` | A Starship modellje a fő jelenetben (méterben, `1e-9` skálán), hajtómű- és manőverező fúvókák, külső nézetes követőkamera |
 | `enginePlume.ts` | Hajtóműcsóva-shader (`createPlume`, `createPlumeDrive`) |
 | `bakeSkinning.ts` | Csontozott háló sütése statikus hálóvá a float32 csontmátrixok pontatlansága ellen |
