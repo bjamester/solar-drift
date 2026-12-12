@@ -12,7 +12,8 @@ export type SpaceScene = {
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;
-  sun: THREE.Mesh;
+  sun: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
+  sunTextureRequested: boolean;
   sunGlow: THREE.Sprite;
   stars: THREE.Points;
   bodyMeshes: Map<string, BodyMesh>;
@@ -21,6 +22,7 @@ export type SpaceScene = {
   satelliteOrbits: Map<string, SatelliteOrbit>;
 };
 
+const SUN_TEXTURE_LOAD_DISTANCE_KM = 50_000_000;
 const moonOffsetScratch = new THREE.Vector3();
 
 export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
@@ -48,11 +50,6 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
       color: '#fff1cf',
     }),
   );
-  loadPlanetTexture('sun', anisotropy, (texture) => {
-    (sun.material as THREE.MeshBasicMaterial).map?.dispose();
-    (sun.material as THREE.MeshBasicMaterial).map = texture;
-    (sun.material as THREE.MeshBasicMaterial).needsUpdate = true;
-  });
   scene.add(sun);
 
   const sunGlow = new THREE.Sprite(new THREE.SpriteMaterial({
@@ -94,7 +91,33 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
   }
 
   const moonOrbit = satelliteOrbits.get(MOON.id)!;
-  return { scene, camera, renderer, sun, sunGlow, stars, bodyMeshes, orbitLines, moonOrbit, satelliteOrbits };
+  return {
+    scene,
+    camera,
+    renderer,
+    sun,
+    sunTextureRequested: false,
+    sunGlow,
+    stars,
+    bodyMeshes,
+    orbitLines,
+    moonOrbit,
+    satelliteOrbits,
+  };
+}
+
+export function updateSunTexture(space: SpaceScene): void {
+  if (space.sunTextureRequested) return;
+  const distanceKm = space.camera.position.distanceTo(space.sun.position) * KM_PER_UNIT;
+  if (distanceKm > SUN_TEXTURE_LOAD_DISTANCE_KM) return;
+
+  space.sunTextureRequested = true;
+  const material = space.sun.material;
+  loadPlanetTexture('sun', space.renderer.capabilities.getMaxAnisotropy(), (texture) => {
+    material.map?.dispose();
+    material.map = texture;
+    material.needsUpdate = true;
+  });
 }
 
 export function setHighlightedOrbit(space: SpaceScene, targetId: string | null): void {

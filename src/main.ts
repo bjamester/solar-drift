@@ -4,7 +4,14 @@ import { createSounds } from './audio/sounds';
 import { createFlightControls } from './controls/flightControls';
 import { smootherStep, turnCameraTowards } from './controls/cameraTurn';
 import { advanceVelocityTrack } from './controls/velocityTrack';
-import { createSpaceScene, resizeSpaceScene, setHighlightedOrbit, syncBodyMeshes, syncMoonOrbit } from './scene/createScene';
+import {
+  createSpaceScene,
+  resizeSpaceScene,
+  setHighlightedOrbit,
+  syncBodyMeshes,
+  syncMoonOrbit,
+  updateSunTexture,
+} from './scene/createScene';
 import { createShipView } from './scene/shipView';
 import {
   createSimulation,
@@ -222,6 +229,7 @@ function animate(now: number): void {
   dashboard.updateMotionMeter(motion);
   syncBodyMeshes(space, simulation.bodyPositions);
   syncMoonOrbit(space, simulation.bodyPositions, simulation.elapsedSeconds);
+  updateSunTexture(space);
   dashboard.updateBodyLabels(space);
   dashboard.updateTargetGuide(
     getTargetTelemetry(simulation, selectedTargetId, targetReading),
