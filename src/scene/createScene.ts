@@ -3,7 +3,7 @@ import { MOON, PLANETS, SATELLITES, getVisualRadiusKm } from '../simulation/bodi
 import type { CelestialBody } from '../simulation/bodies';
 import { AU_KM, KM_PER_UNIT } from '../simulation/constants';
 import { getSatelliteOrbitOffset } from '../simulation/physics';
-import { createSkyDome, setSkyDomePixelRatio } from './skyDome';
+import { SKY_FAR, SKY_LAYER, SKY_NEAR, createSkyDome, setSkyDomePixelRatio } from './skyDome';
 import type { SkyDome } from './skyDome';
 import { createStation, requestStationModel, updateStation } from './station';
 import type { Station } from './station';
@@ -37,6 +37,7 @@ const CAMERA_FAR = 12_000;
 const DEPTH_PASS_SPLITS = [1e-3, 1e-6] as const;
 // Nearer passes reach slightly beyond the next split to avoid a gap at the seam.
 const DEPTH_PASS_OVERLAP = 1.002;
+const SCENE_LAYER = 0;
 // Dense enough that the flat faces stay within the collision margin when flying low.
 const BODY_WIDTH_SEGMENTS = 128;
 const BODY_HEIGHT_SEGMENTS = 96;
@@ -138,15 +139,22 @@ export function createSpaceScene(canvas: HTMLCanvasElement): SpaceScene {
 
 export function renderSpaceScene(space: SpaceScene): void {
   const { renderer, scene, camera } = space;
-  setCameraDepthRange(camera, DEPTH_PASS_SPLITS[0], CAMERA_FAR);
+  const autoClear = renderer.autoClear;
+  const background = scene.background;
+
+  // The sky has a depth range of its own: next to the far plane of the main range its triangles
+  // would randomly be clipped away, because float32 can no longer tell them from the plane.
+  camera.layers.set(SKY_LAYER);
+  setCameraDepthRange(camera, SKY_NEAR, SKY_FAR);
   renderer.render(scene, camera);
 
   // A colour background forces a full clear even with autoClear off, which would
-  // erase the previous passes, so it is detached for the nearer passes.
-  const autoClear = renderer.autoClear;
-  const background = scene.background;
+  // erase the sky, so it is detached for the passes drawn over it.
+  camera.layers.set(SCENE_LAYER);
   renderer.autoClear = false;
   scene.background = null;
+  setCameraDepthRange(camera, DEPTH_PASS_SPLITS[0], CAMERA_FAR);
+  renderer.render(scene, camera);
   for (let index = 0; index < DEPTH_PASS_SPLITS.length; index += 1) {
     const near = DEPTH_PASS_SPLITS[index + 1] ?? CAMERA_NEAR;
     renderer.clearDepth();
@@ -247,10 +255,11 @@ function createBodyMesh(body: CelestialBody, anisotropy: number): BodyMesh {
     mercury: '#939393',
     venus: '#a89370',
     earth: '#93a7ca',
+    moon: '#d9d9d9'
   };
   const material = new THREE.MeshStandardMaterial({
     map: createPlanetTexture(body.texture, body.color, anisotropy),
-    color: bodyColorOverrides[body.id] ?? '#9d9d9d',
+    color: bodyColorOverrides[body.id] ?? '#e6e4e4',
     roughness: body.kind === 'gas' ? 0.58 : 0.82,
     metalness: 0.02,
   });

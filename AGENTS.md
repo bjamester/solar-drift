@@ -14,3 +14,4 @@
 - Keep user-facing UI text and console error messages in Hungarian.
 - When changing UI or controls, update the help panel and the relevant README instructions.
 - Run `npm run build` after source-code changes.
+- Skip docs folder.

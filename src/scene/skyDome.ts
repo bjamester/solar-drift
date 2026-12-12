@@ -20,11 +20,23 @@ type StarBuffers = {
 
 type GalacticPoint = { longitude: number; latitude: number };
 
+/** The sky is rendered in a pass of its own, so it has a layer apart from the rest of the scene. */
+export const SKY_LAYER = 1;
+// Depth range of the sky pass; it brackets the star shell and the glow sphere with a wide margin,
+// so no sky triangle ends up on the clipping plane.
+export const SKY_NEAR = 1_000;
+export const SKY_FAR = 20_000;
+
 const SKY_ROTATION_SPEED = 0.00015;
-// Beyond any planet seen from inside the solar system, yet inside the camera far plane.
+// Beyond any planet seen from inside the solar system.
 const STAR_SHELL_RADIUS = 10_000;
 const STAR_SHELL_DEPTH = 800;
 const GLOW_RADIUS = 11_200;
+const GLOW_WIDTH_SEGMENTS = 48;
+const GLOW_HEIGHT_SEGMENTS = 32;
+// Below these strengths a contribution is under one 8-bit output step, so its noise is skipped.
+const BAND_CUTOFF = 0.002;
+const NEBULA_CUTOFF = 0.0005;
 
 const STAR_COUNT = 5600;
 // Apparent magnitude range, from the brightest stars to the naked-eye limit.
@@ -167,14 +179,18 @@ const GLOW_FRAGMENT_SHADER = /* glsl */ `
     return mix(lower, upper, part.z);
   }
 
-  float filteredNoise(vec3 point) {
+  // Octaves finer than the pixel footprint fade to their mean to avoid aliasing.
+  // The footprint is passed in because screen-space derivatives are only valid in uniform control flow.
+  float filteredNoise(vec3 point, float footprint) {
     float value = 0.0;
     float amplitude = 0.5;
     for (int octave = 0; octave < 3; octave++) {
-      float footprint = max(max(fwidth(point.x), fwidth(point.y)), fwidth(point.z));
       float detail = 1.0 - smoothstep(0.3, 1.0, footprint);
-      value += mix(0.5, noise3(point), detail) * amplitude;
+      float octaveValue = 0.5;
+      if (detail > 0.0) octaveValue = mix(0.5, noise3(point), detail);
+      value += octaveValue * amplitude;
       point *= 2.03;
+      footprint *= 2.03;
       amplitude *= 0.5;
     }
     return value;
@@ -193,23 +209,31 @@ const GLOW_FRAGMENT_SHADER = /* glsl */ `
 
   void main() {
     vec3 direction = normalize(vDirection);
+    vec3 directionDerivative = fwidth(direction);
+    float footprint = max(max(directionDerivative.x, directionDerivative.y), directionDerivative.z);
     float latitude = asin(clamp(dot(direction, uGalacticNormal), -1.0, 1.0));
     float longitude = atan(dot(direction, uGalacticSide), dot(direction, uGalacticCenter));
     float thickness = bandThickness(longitude);
     float band = exp(-latitude * latitude / (2.0 * thickness * thickness));
-    float bulge = exp(-longitude * longitude / ${glsl(2 * MILKY_WAY_BULGE_SPREAD * MILKY_WAY_BULGE_SPREAD)});
-    float structure = 0.35 + 0.65 * filteredNoise(direction * 18.0);
-    float dust = 1.0 - ${glsl(RIFT_OPACITY)} * riftDepth(longitude, latitude);
-    dust *= 0.55 + 0.45 * smoothstep(0.3, 0.7, filteredNoise(direction * 28.0 + 17.0));
-    // Faint unresolved starlight; the individual stars carry most of the brightness.
-    vec3 milkyWay = mix(uCoolColor, uWarmColor, bulge) * band * structure * dust * (0.025 + 0.0035 * bulge);
+
+    vec3 milkyWay = vec3(0.0);
+    if (band > ${glsl(BAND_CUTOFF)}) {
+      float bulge = exp(-longitude * longitude / ${glsl(2 * MILKY_WAY_BULGE_SPREAD * MILKY_WAY_BULGE_SPREAD)});
+      float structure = 0.35 + 0.65 * filteredNoise(direction * 18.0, footprint * 18.0);
+      float dust = 1.0 - ${glsl(RIFT_OPACITY)} * riftDepth(longitude, latitude);
+      dust *= 0.55 + 0.45 * smoothstep(0.3, 0.7, filteredNoise(direction * 28.0 + 17.0, footprint * 28.0));
+      // Faint unresolved starlight; the individual stars carry most of the brightness.
+      milkyWay = mix(uCoolColor, uWarmColor, bulge) * band * structure * dust * (0.025 + 0.0035 * bulge);
+    }
 
     vec3 nebulae = vec3(0.0);
     for (int index = 0; index < ${NEBULAE.length}; index++) {
       float angularDistanceSquared = max(1.0 - clamp(dot(direction, uNebulaDirections[index]), -1.0, 1.0), 0.0);
       float shape = exp(-angularDistanceSquared / (uNebulaSizes[index] * uNebulaSizes[index]));
-      float filaments = smoothstep(0.25, 0.85, filteredNoise(direction * 14.0 + float(index) * 31.0));
-      nebulae += uNebulaColors[index] * shape * (0.25 + 0.75 * filaments) * 0.12;
+      if (shape > ${glsl(NEBULA_CUTOFF)}) {
+        float filaments = smoothstep(0.25, 0.85, filteredNoise(direction * 14.0 + float(index) * 31.0, footprint * 14.0));
+        nebulae += uNebulaColors[index] * shape * (0.25 + 0.75 * filaments) * 0.12;
+      }
     }
 
     gl_FragColor = vec4(milkyWay + nebulae, 1.0);
@@ -228,7 +252,9 @@ export function createSkyDome(pixelRatio: number): SkyDome {
   const glow = createGalacticGlow();
   const stars = createStars();
   stars.material.uniforms.uPixelRatio.value = pixelRatio;
-  // Drawn first among transparent objects so nothing that writes depth can mask the sky.
+  glow.layers.set(SKY_LAYER);
+  stars.layers.set(SKY_LAYER);
+  // The glow is drawn under the stars.
   glow.renderOrder = -2;
   stars.renderOrder = -1;
   root.add(glow, stars);
@@ -267,6 +293,7 @@ function createStars(): StarPoints {
     vertexColors: true,
     blending: THREE.AdditiveBlending,
     transparent: true,
+    depthTest: false,
     depthWrite: false,
     toneMapped: false,
   });
@@ -409,10 +436,11 @@ function createGalacticGlow(): GalacticGlow {
     side: THREE.BackSide,
     blending: THREE.AdditiveBlending,
     transparent: true,
+    depthTest: false,
     depthWrite: false,
     toneMapped: false,
   });
-  return new THREE.Mesh(new THREE.SphereGeometry(GLOW_RADIUS, 96, 64), material);
+  return new THREE.Mesh(new THREE.SphereGeometry(GLOW_RADIUS, GLOW_WIDTH_SEGMENTS, GLOW_HEIGHT_SEGMENTS), material);
 }
 
 function sampleStarMagnitudes(): Float32Array {
