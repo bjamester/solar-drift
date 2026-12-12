@@ -14,7 +14,8 @@ import {
   syncMoonOrbit,
   updateSunTexture,
 } from './scene/createScene';
-import { createShipView } from './scene/shipView';
+import { createCockpitView } from './scene/cockpitView';
+import { createStarship, updateStarshipEngines, updateStarshipPose } from './scene/starship';
 import { ISS } from './simulation/bodies';
 import {
   createSimulation,
@@ -51,7 +52,9 @@ app.prepend(canvas);
 const simulation = createSimulation();
 const sounds = createSounds();
 const space = createSpaceScene(canvas);
-const shipView = createShipView(space.camera.aspect);
+const cockpitView = createCockpitView(space.camera.aspect);
+const starship = createStarship(space.renderer.capabilities.getMaxAnisotropy());
+space.scene.add(starship.root);
 const earthMaterial = space.bodyMeshes.get('earth')!.material;
 const nightLightLevels = [0, 0.3, 0.7] as const;
 const earthPosition = simulation.bodyPositions.get('earth')!;
@@ -183,7 +186,7 @@ function animate(now: number): void {
     }
     thrust.applyQuaternion(inverseCameraRotationScratch.copy(space.camera.quaternion).invert());
   }
-  shipView.update(thrust, input.boost, now);
+  updateStarshipEngines(starship, thrust, input.boost, now);
   sounds.setEngine(!document.hidden && thrust.lengthSq() > 0, input.boost);
   if (activeJump) advanceJumpTransition(activeJump, now);
   else advanceSimulation(simulation, delta, input);
@@ -221,6 +224,7 @@ function animate(now: number): void {
       centerTransition = null;
     }
   }
+  updateStarshipPose(starship, space.camera, externalView);
   const motion = motionMeter.sample(
     simulation.shipVelocity,
     space.camera.quaternion,
@@ -242,7 +246,7 @@ function animate(now: number): void {
   space.sun.rotation.y += delta * 0.025;
   space.stars.rotation.y += delta * 0.00015;
   renderSpaceScene(space);
-  shipView.render(space.renderer, externalView);
+  if (!externalView) cockpitView.render(space.renderer);
 
   uiUpdateElapsed += delta;
   if (uiUpdateElapsed > 0.1) {
@@ -277,7 +281,7 @@ function advanceJumpTransition(transition: JumpTransition, now: number): void {
 
 window.addEventListener('resize', () => {
   resizeSpaceScene(space);
-  shipView.resize(space.camera.aspect);
+  cockpitView.resize(space.camera.aspect);
 });
 window.addEventListener('blur', () => sounds.setEngine(false, false));
 document.addEventListener('visibilitychange', () => {

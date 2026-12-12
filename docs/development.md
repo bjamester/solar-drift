@@ -24,7 +24,7 @@ src/
   main.ts             összeállítás + főciklus
   style.css           a teljes felület stílusa
   simulation/         állapot, fizika, égitestadatok, mozgásmérő
-  scene/              Three.js jelenet, hajóréteg, textúrák
+  scene/              Three.js jelenet, Starship, pilótafülke-réteg, textúrák
   controls/           bemenet, kamerafordítás, sebességigazítás
   ui/                 műszerfal, égitest-ismertetők
   audio/              hangkezelés + hyper-jump.mp3

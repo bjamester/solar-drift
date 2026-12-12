@@ -176,6 +176,24 @@ export function createSunGlowTexture(): THREE.CanvasTexture {
   return texture;
 }
 
+/** Neutral white radial glow, meant to be tinted through the material colour. */
+export function createEngineGlowTexture(): THREE.CanvasTexture {
+  const glowCanvas = document.createElement('canvas');
+  glowCanvas.width = 64;
+  glowCanvas.height = 64;
+  const context = glowCanvas.getContext('2d')!;
+  const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+  gradient.addColorStop(0.2, 'rgba(255, 255, 255, 0.55)');
+  gradient.addColorStop(0.5, 'rgba(255, 255, 255, 0.12)');
+  gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 64, 64);
+  const texture = new THREE.CanvasTexture(glowCanvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 function noise(u: number, v: number, seed: number, frequency: number): number {
   return (
     Math.sin((u * frequency + seed) * 6.283) * Math.cos((v * frequency * 0.73 + seed * 0.17) * 6.283) * 0.24

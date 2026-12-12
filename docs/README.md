@@ -9,7 +9,7 @@ A Solar Drift egy böngészőben futó, statikusan hosztolható 3D Naprendszer-s
 | [architecture.md](./architecture.md) | Rétegek, modulok, függőségek, kommunikációs minták, tervezési döntések |
 | [runtime.md](./runtime.md) | A renderelési ciklus lépései, állapotgépek (ugrás, Center, Track), bemenetkezelés |
 | [simulation.md](./simulation.md) | Fizikai modell, koordináta-rendszer, egységek, pályák, ugrás-célpont számítása |
-| [rendering-and-ui.md](./rendering-and-ui.md) | Three.js jelenet, hajóréteg, textúrák, hang, HTML/DOM kezelőfelület |
+| [rendering-and-ui.md](./rendering-and-ui.md) | Three.js jelenet, Starship, pilótafülke-réteg, textúrák, hang, HTML/DOM kezelőfelület |
 | [development.md](./development.md) | Fejlesztői környezet, build, tesztek, gyakori módosítások lépései |
 
 ## Gyors áttekintés
@@ -18,7 +18,7 @@ A Solar Drift egy böngészőben futó, statikusan hosztolható 3D Naprendszer-s
 index.html ── #startup-screen, a teljes DOM-váz (panelek, gombok)
 src/main.ts ── összeállítás + requestAnimationFrame ciklus
  ├─ simulation/  tiszta állapot és fizika (nincs DOM, nincs mesh)
- ├─ scene/       Three.js jelenet + kamerához rögzített hajóréteg
+ ├─ scene/       Three.js jelenet, Starship + kamerához rögzített pilótafülke-réteg
  ├─ controls/    billentyű/egér bemenet, kamerafordítás, sebességigazítás
  ├─ ui/          DOM-frissítés, billentyűparancsok, ismertetők
  └─ audio/       Web Audio hajtómű- és ugráshang

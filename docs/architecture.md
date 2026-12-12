@@ -22,7 +22,7 @@
 | Réteg | Mappa | Felelősség | Függ tőle |
 | --- | --- | --- | --- |
 | Szimuláció | [`src/simulation/`](../src/simulation) | Égitestek adatai, pozíciók, gravitáció, ütközés, ugrás-célpont, telemetria, mozgásmérő | csak `three` (vektor-matematika) |
-| Jelenet | [`src/scene/`](../src/scene) | Three.js jelenet, égitest-meshek, pályák, csillagmező, hajóréteg, textúrák | `simulation` |
+| Jelenet | [`src/scene/`](../src/scene) | Three.js jelenet, égitest-meshek, pályák, csillagmező, Starship, pilótafülke-réteg, textúrák | `simulation` |
 | Vezérlés | [`src/controls/`](../src/controls) | Billentyű- és egérbemenet, kameraforgatás, sebességigazítás | `simulation` (csak típus) |
 | Felület | [`src/ui/`](../src/ui) | DOM-frissítés, billentyűparancsok, célválasztó, ismertetők | `simulation`, `scene` (típus) |
 | Hang | [`src/audio/`](../src/audio) | Hajtómű- és ugráshang | – |
@@ -44,7 +44,7 @@ A **szimuláció nem kezel DOM-elemeket és Three.js-meshek-et**. Az állapotot 
 ## Modulok részletesen
 
 ### `src/main.ts`
-- Létrehozza a szimulációt, a hangot, a jelenetet, a hajóréteget, a vezérlést és a műszerfalat.
+- Létrehozza a szimulációt, a hangot, a jelenetet, a Starshipet, a pilótafülke-réteget, a vezérlést és a műszerfalat.
 - Kezdő helyzet: a hajó a Föld közelében van, a kamera a Föld felé néz.
 - Az `animate(now)` függvény a teljes képkockalogika (lásd [runtime.md](./runtime.md)).
 - Indítás: az első képkocka kirajzolása után eltávolítja a `#startup-screen` elemet, feloldja az `inert` állapotot a `#space` elemen, és leveszi az indítás alatti billentyűtiltást.
@@ -62,7 +62,10 @@ A **szimuláció nem kezel DOM-elemeket és Three.js-meshek-et**. Az állapotot 
 | Fájl | Tartalom |
 | --- | --- |
 | `createScene.ts` | `createSpaceScene`, `syncBodyMeshes`, `syncMoonOrbit`, `setHighlightedOrbit`, `resizeSpaceScene`; csillagmező, aszteroidaöv, pályák |
-| `shipView.ts` | Külön jelenet és kamera az űrhajónak / pilótafülkének, hajtóműlángok |
+| `starship.ts` | A Starship modellje a fő jelenetben (méterben, `1e-9` skálán), hajtómű- és manőverező fúvókák, külső nézetes követőkamera |
+| `enginePlume.ts` | Hajtóműcsóva-shader (`createPlume`, `createPlumeDrive`) |
+| `bakeSkinning.ts` | Csontozott háló sütése statikus hálóvá a float32 csontmátrixok pontatlansága ellen |
+| `cockpitView.ts` | Külön jelenet és kamera a belső nézet pilótafülke-keretének |
 | `textures.ts` | Helyi képtextúrák betöltése, procedurális textúrák és a Nap-fényudvar |
 
 ### `src/controls/`
@@ -85,7 +88,7 @@ A **szimuláció nem kezel DOM-elemeket és Three.js-meshek-et**. Az állapotot 
 
 1. **Két léptékű koordináta-rendszer.** A fizika km-ben számol (dupla pontosságú `number`), a jelenet millió km-es egységekben, hogy a `Float32` GPU-pontosság kezelhető maradjon; a kamera három mélységtartományban rajzol (`near/far` 0,001 / 12 000, 1e-6 / 0,001, 1e-9 / 1e-6). Átváltás: `KM_PER_UNIT`.
 2. **Kör alakú, analitikus pályák.** A bolygók pozícióját az idő zárt képlete adja (nem integrált), így a pozíció bármely időpontban számolható (pályavonal, Track-sebesség), és az időlépték változtatása nem halmoz hibát.
-3. **Hajó és pilótafülke külön réteg.** A csillagászati lépték miatt a hajó nem méretarányos; saját `Scene` + `PerspectiveCamera`, a fő jelenet után, `clearDepth` hívással rajzolva, így az égitestek nem takarják el.
+3. **A hajó méretarányos, a pilótafülke külön réteg.** A Starship a fő jelenetben, valós méretben (50 m) jelenik meg, így az ISS-sel összevethető, és az égitestek eltakarhatják; külső nézetben a kamera a hajó mögé és fölé kerül. A belső nézet pilótafülke-kerete saját `Scene` + `PerspectiveCamera`, a fő jelenet után, `clearDepth` hívással rajzolva.
 4. **Ugrás = animáció, nem fizika.** Ugrás közben a szimuláció szünetel, a hajó pozícióját `lerp` + `smootherStep` adja, a végén a célhoz tartozó pozíció és keringési sebesség íródik az állapotba.
 5. **Textúrák progresszív betöltése.** Minden égitest először egy procedurális `CanvasTexture`-t kap, amelyet a helyi képtextúra betöltődése után a jelenet lecserél (a Nap és a Hold is így működik).
 6. **Allokációkerülés a ciklusban.** A `main.ts`-ben és a dashboardban újrahasznosított „scratch" vektorok / kvaterniók csökkentik a GC-terhelést.

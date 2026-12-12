@@ -4,7 +4,7 @@
 
 1. A `index.html` azonnal megjeleníti a statikus `#startup-screen` elemet; egy beágyazott `error` figyelő hibaüzenetre cseréli a szöveget, ha a modulscript betöltése meghiúsul.
 2. A `#space` elem `inert`, a `main.ts` pedig capture fázisban lenyeli a billentyűeseményeket (`blockStartupKeys`), így az indítás alatt semmi nem reagál.
-3. A `main.ts` felépíti a `<canvas>`-t, a szimulációt, a hangot (még nem indul el), a jelenetet, a hajóréteget, a vezérlést és a műszerfalat. A kamera a hajó pozíciójára kerül, és a Föld felé néz.
+3. A `main.ts` felépíti a `<canvas>`-t, a szimulációt, a hangot (még nem indul el), a jelenetet, a Starshipet, a pilótafülke-réteget, a vezérlést és a műszerfalat. A kamera a hajó pozíciójára kerül, és a Föld felé néz.
 4. A `main.ts` a Földet előre kiválasztja célpontnak (`dashboard.selectTarget('earth')`), így az irányjelző és a célműveletek már az első képkockától elérhetők. Az első `requestAnimationFrame`-ben lefut egy `animate` hívás, majd az `inert` feloldódik, a billentyűtiltás megszűnik, és a `#startup-screen` eltűnik.
 5. A hang az első tolóerő-billentyű lenyomásakor (`onThrustKeyDown` → `sounds.unlock`) vagy ugrás indításakor él fel, a böngészők autoplay-szabályai miatt.
 
@@ -16,14 +16,14 @@ Minden képkockán, a következő sorrendben:
 | --- | --- | --- |
 | 1 | `realDelta` és `delta` számítása | `delta = min(realDelta, 0.05)` – hosszú képkockák (pl. háttérfül) nem okoznak időugrást a szimulációban |
 | 2 | `controls.getInput()` | `thrustDirection` (világkeretben, normalizált), `boost`, `brake` |
-| 3 | Helyi tolóerő a hajónézethez | Csak ha nincs ugrás és nincs szünet. Nagysága 0,018 (×4 `Shift`-tel), fékezéskor a sebességgel ellentétes 0,035 komponens; a kamera inverz forgatásával a hajó keretébe fordítva. Ezt használja a `shipView.update` és a hajtóműhang |
+| 3 | Helyi tolóerő a hajónézethez | Csak ha nincs ugrás és nincs szünet. Nagysága 0,018 (×4 `Shift`-tel), fékezéskor a sebességgel ellentétes 0,035 komponens; a kamera inverz forgatásával a hajó keretébe fordítva. Ezt használja az `updateStarshipEngines` és a hajtóműhang |
 | 4 | Ugrás **vagy** szimulációs lépés | `advanceJumpTransition` aktív ugrásnál, különben `advanceSimulation(simulation, delta, input)` |
 | 5 | Track | Ha nincs ugrás és van `trackTransition`: `advanceVelocityTrack` |
-| 6 | Kamera pozíció és tájolás | A pozíció a hajó pozíciója / `KM_PER_UNIT`; ugrásnál a célra nézés, különben Center (ha aktív) |
+| 6 | Kamera pozíció és tájolás | A pozíció a hajó pozíciója / `KM_PER_UNIT`; ugrásnál a célra nézés, különben Center (ha aktív); ezután az `updateStarshipPose` külső nézetben a hajót ide helyezi, a kamerát pedig mögé és fölé tolja |
 | 7 | Mozgásmérő | `motionMeter.sample(...)` → `dashboard.updateMotionMeter` |
 | 8 | Jelenet szinkron | `syncBodyMeshes`, `syncMoonOrbit`, `updateBodyLabels`, `updateTargetGuide` |
 | 9 | Dekoratív forgás | A Nap és a csillagmező lassú elforgatása |
-| 10 | Renderelés | `renderSpaceScene(space)` (három mélységtartomány, távolról közelre), majd `shipView.render(renderer, externalView)` |
+| 10 | Renderelés | `renderSpaceScene(space)` (három mélységtartomány, távolról közelre; a Starship a legközelebbiben), majd belső nézetben `cockpitView.render(renderer)` |
 | 11 | Telemetria | A DOM-ot terhelő `updateTelemetry` csak kb. 0,1 másodpercenként fut |
 
 ### Az idő kezelése

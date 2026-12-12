@@ -45,15 +45,25 @@ A `createSpaceScene(canvas)` egy `SpaceScene` objektumot ad vissza (`scene`, `ca
 - `loadPlanetTexture` / `loadCloudTexture`: `TextureLoader`; betöltés után sRGB színtér és anizotrópia beállítása, majd az `onLoad` callback cseréli ki az anyag textúráját. Hiba esetén konzolhiba, a procedurális textúra marad.
 - `createSunGlowTexture`: radiális színátmenet a Nap körüli fényudvarhoz.
 
-## Hajóréteg ([`scene/shipView.ts`](../src/scene/shipView.ts))
+## Starship ([`scene/starship.ts`](../src/scene/starship.ts))
 
-A hajó és a pilótafülke **külön `Scene`-ben és kamerán** van (50° látószög), mert a csillagászati lépték miatt nem lehetne méretarányosan a fő jelenetben tartani.
+A hajó a **fő jelenetben**, az ISS-hez hasonlóan méterben modellezve, `1e-9` skálájú gyökér alatt van (1 egység = 10⁹ m). A modelltranszformációt a Three.js dupla pontossággal számolja, így a hajó a Naptól távol is pontos; a legközelebbi mélységtartomány (1 m – 1 km) fedi le.
 
-- Renderelés: a fő jelenet után, `renderer.clearDepth()` után, `autoClear = false` mellett – így a hajót az égitestek nem takarják el.
-- **Külső nézet**: a hajó modellje látszik, a kamera (0, 4,2, 10,5) pontból néz rá. **Belső nézet**: a kamera az origóban van, csak a pilótafülke-keretek látszanak. A váltás a `render(renderer, external)` paramétere.
-- A modell primitívekből épül (fuselage, kabin, szárnyak, hajtóművek, szárnyfelek); anyagok: `hull`, `dark`, `trim`, `glass`.
-- **Hajtóműlángok**: 10 fúvóka, mindegyik egy `Thruster { direction, flames }`. Az `update(localThrust, boost, now)` akkor kapcsolja be a lángot, ha a hajó keretében vett tolóerő vetülete a fúvóka tolóirányára `> 0,001`; a láng enyhén villog (`sin`), `boost` esetén 1,5× hosszú.
-- `resize(aspect)`: a kamera képarányát és a pilótafülke szélességi skáláját (`aspect / (16/9)`) frissíti.
+- **Modell**: `src/assets/models/starship.glb` (Forest Katsch: „SpaceX BFR (WIP)”, CC BY 4.0), aszinkron `GLTFLoader` + `MeshoptDecoder`, 50 m hosszra méretezve. A `+Z` a hajó hátulja, az orr `-Z` felé, a kamera előre irányába néz.
+- **Csontozás sütése** ([`scene/bakeSkinning.ts`](../src/scene/bakeSkinning.ts)): a GLB csontozott hálót tartalmaz; a Three.js a csontmátrixokat float32 világkoordinátákban adja a GPU-nak, ami az origótól távol pontatlan. Ezért betöltéskor, még az origó közelében, a `bakeSkinnedMeshes` a nyugalmi pózt statikus `Mesh`-be süti (pozíció, normál, tangens).
+- **Nézetek**: az `updateStarshipPose(starship, camera, external)` külső nézetben a hajót a kamera (vezérlési) helyére és tájolására teszi, majd a kamerát a hajó keretében `CHASE_OFFSET_M` = (0, 30, 88) m-rel hátra és fölfelé tolja. A kamera tájolása nem változik, mert a vezérlés és a tolóerő iránya a kamera kvaterniójából származik. Belső nézetben a hajó rejtett.
+- **Hajtóművek**: 3 tengerszinti (0,7 m sugarú körön) és 4 vákuum-Raptor (2,37 m-en, 45°-kal elforgatva); mindegyikhez csóva, fehéren izzó mag és additív fénysprite tartozik. Manőverező fúvókák az orron és a faron (±X, ±Y), valamint előre az orron a hátrafelé tolóerőhöz.
+- **Vezérlés**: az `updateStarshipEngines(starship, localThrust, boost, now)` fúvókánként a tolóerő tolóirányra eső vetületéből (`/ 0,018`, 0–1 közé szorítva) célszintet számol, és ehhez fokozatosan közelít (felfelé 9/s, lefelé 5/s). Enyhe vibrálást ad hozzá; `boost` esetén ×1,3 fény és ×1,45 hossz.
+
+### Hajtóműcsóva ([`scene/enginePlume.ts`](../src/scene/enginePlume.ts))
+
+- Egy közös, nyitott egységhenger, amelyet a vertex shader fúvókasugárból kimeneti sugárba tágít (`expansion` kitevő) és `uLength * uStretch` hosszra nyújt.
+- A fragment shader nézetirányfüggő sűrűséget, tengelyirányú halványodást, `uTime`-mal mozgó értékzaj-turbulenciát és mag → közép → vég színátmenetet használ. Additív keverés, `DoubleSide`, mélységírás nélkül, `frustumCulled = false`.
+- A `PlumeDrive` (`createPlumeDrive`) a közös idő-uniformot tartja, így a csóvák egyetlen értékadással animálódnak.
+
+## Pilótafülke ([`scene/cockpitView.ts`](../src/scene/cockpitView.ts))
+
+Belső nézetben a két pilótafülke-keret **külön `Scene`-ben és kamerán** (50° látószög) jelenik meg: a fő jelenet után, `renderer.clearDepth()` után rajzolódik. A `resize(aspect)` a kamera képarányát és a keret szélességi skáláját (`aspect / (16/9)`) frissíti.
 
 ## Kezelőfelület
 
@@ -89,10 +99,10 @@ A `createDashboard(callbacks)` egyszer köti be az eseménykezelőket, és egy `
 
 - A textúrák felbontása, anizotrópiája, a DPR-korlát, az MSAA, a PBR-anyagok és az égitestgeometriák változatlanok. A Föld felszíne, felhőrétege és légköre nem egyszerűsödik.
 - A procedurális fallback továbbra is ugyanazt az 512×256-os képet állítja elő; a színobjektumok újrahasznosulnak, a csak az általános ágban szükséges zaj csak ott számolódik.
-- A statikus hajótest anyagonként összevont geometriákat használ (13 helyett 4 mesh), a cockpit 2 helyett 1 mesh. A transzformációk, normálok és UV-k a geometriába vannak sütve; a mozgó hajtóműlángok külön maradnak, közös anyagokkal.
+- A Starship modellje egyetlen sütött, statikus háló; a hajtóműcsóvák egy közös hengergeometriát és közös idő-uniformot használnak. A cockpit 1 mesh.
 - A `getInput()` eredménye képkockánként újrahasznosul, megtartáshoz másolat kell. A `sample(..., target)` és `getTargetTelemetry(..., result)` opcionális kimeneti objektummal allokációmentesen használható; nélküle továbbra is önálló pillanatképet adnak.
 - A HUD továbbra is minden képkockán mozog. A számformázó megosztott, a stílus- és szövegírások változásellenőrzöttek, a telemetria nem építi újra a távolság HTML-jét. A mozgásmérő transzformációval mozgatja a pontokat, nem `left/top` átírásával.
-- A Nap lecserélt fallback textúrája felszabadul. A kétlépcsős világ/hajó renderelés és a fizikai modell változatlan.
+- A Nap lecserélt fallback textúrája felszabadul. A fizikai modell változatlan.
 
 ### Égitest-ismertetők ([`ui/bodyInfoData.ts`](../src/ui/bodyInfoData.ts))
 

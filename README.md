@@ -20,6 +20,8 @@ A Jupiter Galilei-holdjainak 4096×2048 pixeles textúrái az [USGS Astrogeology
 
 A Nemzetközi Űrállomás 3D-modellje a [NASA Visualization Technology Applications and Development (VTAD)](https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/i/ISS_stationary.glb) nyilvános `ISS_stationary.glb` modelljének optimalizált változata (meshopt-geometriatömörítés, legfeljebb 1024 pixeles WebP-textúrák; 44,5 MB helyett kb. 4,8 MB). A modell csak akkor töltődik be, ha a hajó 5000 km-en belül van az állomástól, vagy ugrás indul hozzá.
 
+A Starship (2018-as BFR-terv) 3D-modellje Forest Katsch [„SpaceX BFR (WIP)”](https://sketchfab.com/3d-models/spacex-bfr-wip-91d20e0deeb74a56b7f8b3b3b0a38044) modelljének optimalizált változata ([CC BY 4.0](http://creativecommons.org/licenses/by/4.0/)); a textúrák 2048 pixeles WebP formátumúak, a geometria meshopt-tömörítésű, a modell 50 m hosszúra van méretezve.
+
 ## Indítás
 
 ```sh
@@ -44,7 +46,7 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 - `Space` / `Ctrl`: emelkedés / süllyedés.
 - `Shift`: erősebb hajtás; `X`: fékezés.
 - `Esc`: egérkurzor visszaengedése; `P`: szimuláció szüneteltetése.
-- `V` vagy a felső nézetváltó gomb: váltás a belső pilótafülke és a külső űrhajónézet között.
+- `V` vagy a felső nézetváltó gomb: váltás a belső pilótafülke és a hajót hátulról-felülről mutató külső Starship-nézet között.
 - `N`: a Föld éjszakai városfényeinek váltása kikapcsolt, közepes és teljes erősség között; induláskor teljes erősségűek.
 - A felső Hang gombbal az ugrás és a hajtómű hangja némítható. A hangok az első vezérlési művelet után indulnak el a böngésző szabályai szerint.
 - `1` / `2` / `3` / `4` / `5`: idősebesség beállítása 1× / 10× / 100× / 1000× / 5000× értékre.
@@ -68,14 +70,17 @@ Az ISS valós méretű, 51,6°-os hajlású pályán kering a Föld körül. A p
 
 A bolygók megvilágítása a jobb láthatóság érdekében stilizált: a napfény tompított, az éjszakai oldalt pedig környezeti fény világosítja.
 
-Az űrhajó és a pilótafülke a csillagászati lépték miatt külön, kamerához rögzített 3D rétegen jelenik meg; nem méretarányosak, és az égitestek nem takarják el őket. A hajtóművek fénye a vezérlés irányát és a fékezést követi, szünetben és ugrás közben kikapcsol.
+Az űrhajó egy valós méretű, 50 m hosszú SpaceX Starship, amely a fő 3D-jelenetben, az ISS-sel azonos léptékben jelenik meg, ezért az égitestek és az állomás eltakarhatják. Külső nézetben a kamera kb. 90 m-rel a hajó mögött és 30 m-rel fölötte követi. A hét Raptor hajtómű (3 tengerszinti, 4 vákuumoptimalizált) csóvája a tolóerővel fokozatosan felpörög, a fúvókánál fehéren izzó, kifelé táguló, kékből lilába halványuló, enyhén lobogó fényként jelenik meg, gyorsításkor hosszabb és fényesebb. Oldalirányú, emelkedő, süllyedő és hátrafelé ható vezérléskor a hajó orrán és farán kis manőverező fúvókák villannak. A hajtóművek fénye a fékezést is követi, szünetben és ugrás közben kikapcsol. Belső nézetben csak a pilótafülke kerete látszik.
 
 ## Kódszerkezet
 
 - `src/main.ts`: az alkalmazás összeállítása és a renderelési ciklus.
 - `src/simulation/`: bolygóadatok, fizikai modell és szimulációs állapot.
 - `src/scene/`: Three.js-jelenet, égitestek és textúrák betöltése.
-- `src/scene/shipView.ts`: 3D űrhajó, pilótafülke és animált hajtóművek.
+- `src/scene/starship.ts`: a Starship modellje, hajtóművei, manőverező fúvókái és a külső nézet kamerája.
+- `src/scene/enginePlume.ts`: a hajtóműcsóvák shadere.
+- `src/scene/bakeSkinning.ts`: a csontozott modell statikus hálóvá sütése a pontos megjelenítéshez.
+- `src/scene/cockpitView.ts`: a belső nézet pilótafülke-kerete.
 - `src/audio/`: az ugráshoz használt hangfájl és a böngészőben előállított hajtóműhang.
 - `src/assets/planets/`: a bolygók helyi textúrafájljai.
 - `src/controls/`: billentyűzetes és egérvezérlés.
