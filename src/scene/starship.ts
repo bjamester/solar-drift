@@ -111,11 +111,17 @@ export function updateStarshipPose(
 /** Spools the engines and RCS jets towards the requested ship-local thrust. */
 export function updateStarshipEngines(
   starship: Starship, localThrust: THREE.Vector3, localRotation: THREE.Vector3, boost: boolean, now: number,
+  mainOnly = false,
 ): void {
   const deltaSeconds = THREE.MathUtils.clamp((now - starship.lastUpdate) / 1000, 0, 0.1);
   starship.lastUpdate = now;
   starship.time.value = (now / 1000) % 1000;
   for (const jet of starship.jets) {
+    if (mainOnly && jet.direction.z !== -1) {
+      jet.level = 0;
+      jet.object.visible = false;
+      continue;
+    }
     const target = THREE.MathUtils.clamp(
       localThrust.dot(jet.direction) / FULL_THROTTLE_THRUST + localRotation.dot(jet.torque), 0, 1,
     );

@@ -42,10 +42,10 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 ## Irányítás
 
 - Kattints a jelenetbe, majd az egérrel vagy trackpaddel nézz körül az űrhajó elfordítása nélkül. Ha a böngésző nem engedélyezi a kurzorzárolást, húzd az egeret a nézet fölött. Külső nézetben `Shift` + egérmozgás a hajó körül mozgatja a kamerát.
-- Egérgörgő: nagyítás / kicsinyítés; `Z` / `Q`: nagyítás / kicsinyítés. Az `Enter` animálva visszaállítja a nagyítást és a nézetet: belül előre, kívül a hajó felé.
+- Egérgörgő: nagyítás / kicsinyítés; `U` / `Z`: nagyítás / kicsinyítés. Külső nézetben az űrhajó a korábbi kicsinyítési határhoz képest negyedakkorára kicsinyíthető. Az `Enter` animálva visszaállítja a nagyítást és a nézetet: belül előre, kívül a hajó felé.
 - `W` / `S`: előre / hátra; `A` / `D`: oldalazás.
 - `E` / `X`: emelkedés / süllyedés.
-- A balra / jobbra nyíl a hajót fordítja, a fel / le nyíl az orrát buktatja / emeli; `Shift` + balra / jobbra nyíl a hossztengelye körül forgatja. Elengedéskor a forgás megáll.
+- A balra / jobbra nyíl a hajót fordítja, a fel / le nyíl az orrát buktatja / emeli; `Shift` + balra / jobbra nyíl a hossztengelye körül forgatja. A forgás fokozatosan gyorsul, és elengedéskor is folytatódik. A `Space` egyszeri lenyomása elindítja a forgás fokozatos fékezését a manőverező hajtóművekkel; egy nyílbillentyű megszakítja azt.
 - `Shift`: erősebb hajtás; `B`: fékezés.
 - `Esc`: egérkurzor visszaengedése; `P`: szimuláció szüneteltetése.
 - `V` vagy a felső nézetváltó gomb: 2 másodperces, fokozatos váltás a belső pilótafülke és a hajót hátulról-felülről mutató külső Starship-nézet között.
@@ -59,7 +59,7 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 - Kiválasztott égitest esetén a bal oldali `i` gombbal vagy az `I` billentyűvel nyitható meg és zárható be a forrásokat is tartalmazó ismertető.
 - A célmezőben a Nap, a bolygók, a Hold, a Jupiter négy Galilei-holdja és a Nemzetközi Űrállomás (ISS) választható ki a Naptól mért távolságuk szerinti listából; a holdak és az ISS behúzva, a saját bolygójuk alatt jelennek meg. A képernyőn iránymutató és távolság jelenik meg (1 km alatt méterben). A `J` (Jump) gomb 5–10 másodperces, a távolságtól függő animációval biztonságos közelségbe visz; `Shift` nyomva tartásával az ugrás háromszor gyorsabb. Az első 2 másodpercben a kamera a célra fordul.
 - `J`: ugrás a célponthoz; `Shift` + `J`: gyorsított ugrás. A `T` (Track) gomb vagy billentyű 2 másodperc alatt igazítja a sebességet a kiválasztott célpont aktuális sebességéhez; utána a további mozgást ismét a szimuláció határozza meg. Célváltás vagy ugrás megszakítja az igazítást.
-- `C` (Center): a kamera hang nélkül, fokozatosan a kiválasztott célpont felé fordul; a szimuláció közben tovább működik.
+- `C` (Center): az űrhajó és a kamera fokozatosan a kiválasztott célpont felé fordul, a manőverező hajtóművek használatával; a szimuláció közben tovább működik. A hajó előbb lefékezi az esetleges forgását; a nyilak vagy a `Space` megszakítják az automatikus fordulást.
 - `L`: a kijelölt célpont melletti adatpanel elrejtése vagy megjelenítése; az irányjelző látható marad.
 - A bal alsó műszer türkiz pontja a hajóhoz viszonyított előre/hátra és oldalirányú gyorsulást, borostyán pontja a fordulási sebességet jelzi. A szám a teljes gyorsulás nagysága m/s²-ben, beleértve a függőleges összetevőt is; ugráskor a valós idő, egyébként a szimulációs idő szerinti változást mutatja.
 - `O`: a kiválasztott célpont pályájának zöld kiemelése ki- vagy bekapcsolható. A Napnak nincs megjeleníthető pályája; a Hold és a Galilei-holdak pályája a saját bolygójuk körül látható.
@@ -73,7 +73,7 @@ Az ISS valós méretű, 51,6°-os hajlású pályán kering a Föld körül. A p
 
 A bolygók megvilágítása a jobb láthatóság érdekében stilizált: a napfény tompított, az éjszakai oldalt pedig környezeti fény világosítja.
 
-Az űrhajó egy valós méretű, 50 m hosszú SpaceX Starship, amely a fő 3D-jelenetben, az ISS-sel azonos léptékben jelenik meg, ezért az égitestek és az állomás eltakarhatják. Külső nézetben a kamera alaphelyzetben kb. 90 m-rel a hajó mögött és 30 m-rel fölötte követi. A nézet iránya és a hajó tájolása egymástól független; a hajtás a hajó tájolását követi. A hét Raptor hajtómű (3 tengerszinti, 4 vákuumoptimalizált) csóvája a tolóerővel fokozatosan felpörög, a fúvókánál fehéren izzó, kifelé táguló, kékből lilába halványuló, enyhén lobogó fényként jelenik meg, gyorsításkor hosszabb és fényesebb. Oldalirányú, emelkedő, süllyedő, hátrafelé ható és forgató vezérléskor a megfelelő manőverező fúvókák villannak. A hajtóművek fénye a fékezést is követi, szünetben és ugrás közben kikapcsol. Belső nézetben csak a pilótafülke kerete látszik.
+Az űrhajó egy valós méretű, 50 m hosszú SpaceX Starship, amely a fő 3D-jelenetben, az ISS-sel azonos léptékben jelenik meg, ezért az égitestek és az állomás eltakarhatják. Külső nézetben a kamera alaphelyzetben kb. 90 m-rel a hajó mögött és 30 m-rel fölötte követi. A nézet iránya és a hajó tájolása egymástól független; a hajtás a hajó tájolását követi. A hét Raptor hajtómű (3 tengerszinti, 4 vákuumoptimalizált) csóvája a tolóerővel fokozatosan felpörög, a fúvókánál fehéren izzó, kifelé táguló, kékből lilába halványuló, enyhén lobogó fényként jelenik meg, gyorsításkor hosszabb és fényesebb. Oldalirányú, emelkedő, süllyedő, hátrafelé ható és forgató vezérléskor a megfelelő manőverező fúvókák villannak. A fúvókák a forgás fékezését, valamint a Track és Center manővert is követik; ugráskor a főhajtómű működik. Belső nézetben csak a pilótafülke kerete látszik.
 
 ## Kódszerkezet
 

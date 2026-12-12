@@ -49,9 +49,22 @@ type ViewTransition = {
   targetProgress: number;
 };
 
+type CenterTransition = {
+  startedAt: number;
+  targetId: string;
+  startRotation: THREE.Quaternion;
+  startViewRotation: THREE.Quaternion;
+  braking: boolean;
+  durationMs: number;
+};
+
 const VIEW_TRANSITION_DURATION_MS = JUMP_TURN_DURATION_MS;
 const EXTERNAL_VIEW_THRESHOLD = 0.5;
 const SHIP_TURN_SPEED = 0.7;
+const SHIP_TURN_ACCELERATION = 0.45;
+const SHIP_BRAKE_RESPONSE = 2.5;
+const SHIP_BRAKE_RAMP = 2;
+const SHIP_BRAKE_STOP_SPEED = 0.001;
 
 const app = document.querySelector<HTMLElement>('#space')!;
 const blockStartupKeys = (event: KeyboardEvent): void => event.stopPropagation();
@@ -73,12 +86,13 @@ space.camera.position.copy(simulation.shipPosition).divideScalar(KM_PER_UNIT);
 space.camera.lookAt(earthPosition.clone().divideScalar(KM_PER_UNIT));
 space.camera.rotation.y = -0.28;
 const shipRotation = space.camera.quaternion.clone();
+const shipAngularVelocity = new THREE.Vector3();
 syncBodyMeshes(space, simulation.bodyPositions);
 
 let selectedTargetId: string | null = null;
 let orbitVisible = false;
 let jumpTransition: JumpTransition | null = null;
-let centerTransition: { startedAt: number; targetId: string; startRotation: THREE.Quaternion } | null = null;
+let centerTransition: CenterTransition | null = null;
 let trackTransition: { startedAt: number; targetId: string; progress: number } | null = null;
 let externalView = false;
 let externalViewProgress = 0;
@@ -125,7 +139,15 @@ dashboard = createDashboard({
       console.error(`Nem lehet a célpont felé fordulni: ${targetId}`);
       return;
     }
-    centerTransition = { startedAt: performance.now(), targetId, startRotation: space.camera.quaternion.clone() };
+    controls.cancelRotationBrake();
+    centerTransition = {
+      startedAt: performance.now(),
+      targetId,
+      startRotation: shipRotation.clone(),
+      startViewRotation: space.camera.quaternion.clone(),
+      braking: shipAngularVelocity.lengthSq() > 0,
+      durationMs: getCenterDurationMs(target.direction),
+    };
   },
   onOrbitToggle: () => {
     if (!selectedTargetId) return;
@@ -186,14 +208,23 @@ const motionMeter = createMotionMeter(simulation.shipVelocity, shipRotation);
 const motionReading = { acceleration: new THREE.Vector3(), angularVelocity: new THREE.Vector3() };
 const targetReading = { id: '', name: '', distanceKm: 0, direction: new THREE.Vector3() };
 const thrustScratch = new THREE.Vector3();
+const trackVelocityScratch = new THREE.Vector3();
+const trackThrustScratch = new THREE.Vector3();
 const inverseShipRotationScratch = new THREE.Quaternion();
 const shipTurnScratch = new THREE.Quaternion();
+const previousShipRotationScratch = new THREE.Quaternion();
+const previousAngularVelocityScratch = new THREE.Vector3();
 const rotationScratch = new THREE.Vector3();
+const turnAxisScratch = new THREE.Vector3();
 const jumpLookTargetScratch = new THREE.Vector3();
 const jumpTargetRotationScratch = new THREE.Quaternion();
+const centerTargetRotationScratch = new THREE.Quaternion();
+const centerLookMatrixScratch = new THREE.Matrix4();
+const centerOrigin = new THREE.Vector3();
 let lastFrame = performance.now();
 let previousSimulationTime = simulation.elapsedSeconds;
 let uiUpdateElapsed = 0;
+let brakeStrength = 0;
 
 function animate(now: number): void {
   requestAnimationFrame(animate);
@@ -202,15 +233,16 @@ function animate(now: number): void {
   lastFrame = now;
 
   const activeJump = jumpTransition;
+  let centerViewTransition: CenterTransition | null = null;
   controls.update(delta, now);
   const input = controls.getInput(shipRotation);
-  const rotation = rotationScratch.copy(controls.rotationInput);
-  if (activeJump || simulation.paused) rotation.set(0, 0, 0);
-  if (rotation.lengthSq() > 0) {
-    const speed = rotation.length();
-    shipTurnScratch.setFromAxisAngle(rotation.multiplyScalar(1 / speed), speed * SHIP_TURN_SPEED * delta);
-    shipRotation.multiply(shipTurnScratch).normalize();
-    rotation.multiplyScalar(speed);
+  const rotation = rotationScratch.set(0, 0, 0);
+  if (!activeJump && !simulation.paused) {
+    if (centerTransition && (controls.rotationInput.lengthSq() > 0 || controls.rotationBrake)) centerTransition = null;
+    if (!centerTransition || centerTransition.braking) {
+      advanceShipRotation(delta, controls.rotationInput, controls.rotationBrake || !!centerTransition, rotation);
+    }
+    if (controls.rotationBrake && shipAngularVelocity.lengthSq() === 0) controls.cancelRotationBrake();
     controls.getInput(shipRotation);
   }
   const thrust = thrustScratch.set(0, 0, 0);
@@ -220,30 +252,67 @@ function animate(now: number): void {
     if (input.brake && speed > 0) {
       thrust.addScaledVector(simulation.shipVelocity, -0.035 / speed);
     }
-    thrust.applyQuaternion(inverseShipRotationScratch.copy(shipRotation).invert());
   }
-  updateStarshipEngines(starship, thrust, rotation, input.boost, now);
-  sounds.setEngine(!document.hidden && (thrust.lengthSq() > 0 || rotation.lengthSq() > 0), input.boost);
   if (activeJump) advanceJumpTransition(activeJump, now);
   else advanceSimulation(simulation, delta, input);
 
+  trackThrustScratch.set(0, 0, 0);
   if (!activeJump && trackTransition) {
     const targetVelocity = getTargetVelocity(simulation, trackTransition.targetId);
     if (!targetVelocity) {
       console.error(`Nem található a követendő célpont: ${trackTransition.targetId}`);
       trackTransition = null;
     } else {
+      trackVelocityScratch.copy(simulation.shipVelocity);
       trackTransition.progress = advanceVelocityTrack(
         simulation.shipVelocity,
         targetVelocity,
         trackTransition.progress,
         (now - trackTransition.startedAt) / TRACK_DURATION_MS,
       );
+      if (realDelta > 0) {
+        trackThrustScratch.subVectors(simulation.shipVelocity, trackVelocityScratch)
+          .divideScalar(realDelta);
+      }
       if (trackTransition.progress >= 1) trackTransition = null;
     }
   }
 
   space.camera.position.copy(simulation.shipPosition).divideScalar(KM_PER_UNIT);
+  if (!activeJump && centerTransition) {
+    const transition = centerTransition;
+    if (transition.braking && shipAngularVelocity.lengthSq() === 0) {
+      transition.braking = false;
+      transition.startedAt = now;
+      transition.startRotation.copy(shipRotation);
+      transition.startViewRotation.copy(space.camera.quaternion);
+      const target = getTargetTelemetry(simulation, transition.targetId, targetReading);
+      if (target) transition.durationMs = getCenterDurationMs(target.direction);
+    }
+    if (!transition.braking) {
+      const target = getTargetTelemetry(simulation, transition.targetId, targetReading);
+      const progress = (now - transition.startedAt) / transition.durationMs;
+      previousShipRotationScratch.copy(shipRotation);
+      previousAngularVelocityScratch.copy(shipAngularVelocity);
+      if (!target || !turnCameraTowards(space.camera, transition.startRotation, target.direction, progress)) {
+        console.error(`Nem lehet a célpont felé fordulni: ${transition.targetId}`);
+        centerTransition = null;
+      } else {
+        shipRotation.copy(space.camera.quaternion);
+        updateAngularVelocityFromRotation(delta);
+        if (progress >= 1) {
+          shipAngularVelocity.set(0, 0, 0);
+          centerTransition = null;
+        }
+        if (delta > 0) {
+          rotation.subVectors(shipAngularVelocity, previousAngularVelocityScratch)
+            .divideScalar(SHIP_TURN_ACCELERATION * delta).clampLength(0, 1);
+        }
+        // Keep the camera's own centering transition in sync with the ship.
+        centerViewTransition = transition;
+      }
+    }
+  }
   space.camera.quaternion.copy(shipRotation).multiply(controls.viewRotation);
   if (viewTransition) {
     externalViewProgress = getViewTransitionProgress(viewTransition, now);
@@ -260,17 +329,19 @@ function animate(now: number): void {
     const targetRotation = jumpTargetRotationScratch.copy(space.camera.quaternion);
     space.camera.quaternion.copy(activeJump.startRotation).slerp(targetRotation, easedTurn);
     controls.setWorldViewRotation(space.camera.quaternion, shipRotation);
-  } else if (centerTransition) {
-    const target = getTargetTelemetry(simulation, centerTransition.targetId, targetReading);
-    const progress = (now - centerTransition.startedAt) / JUMP_TURN_DURATION_MS;
-    if (!target || !turnCameraTowards(space.camera, centerTransition.startRotation, target.direction, progress)) {
-      console.error(`Nem lehet a célpont felé fordulni: ${centerTransition.targetId}`);
-      centerTransition = null;
-    } else if (progress >= 1) {
-      centerTransition = null;
+  } else if (centerViewTransition) {
+    const target = getTargetTelemetry(simulation, centerViewTransition.targetId, targetReading);
+    const progress = (now - centerViewTransition.startedAt) / centerViewTransition.durationMs;
+    if (target && turnCameraTowards(space.camera, centerViewTransition.startViewRotation, target.direction, progress)) {
+      controls.setWorldViewRotation(space.camera.quaternion, shipRotation);
     }
-    controls.setWorldViewRotation(space.camera.quaternion, shipRotation);
   }
+  if (activeJump) thrust.set(0, 0, -0.018);
+  else {
+    thrust.add(trackThrustScratch).applyQuaternion(inverseShipRotationScratch.copy(shipRotation).invert());
+  }
+  updateStarshipEngines(starship, thrust, rotation, input.boost && !activeJump, now, !!activeJump);
+  sounds.setEngine(!document.hidden && !activeJump && (thrust.lengthSq() > 0 || rotation.lengthSq() > 0), input.boost);
   const motion = motionMeter.sample(
     simulation.shipVelocity,
     shipRotation,
@@ -301,6 +372,63 @@ function animate(now: number): void {
     dashboard.updateTelemetry(getTelemetry(simulation, selectedTargetId));
     uiUpdateElapsed = 0;
   }
+}
+
+function getCenterDurationMs(direction: THREE.Vector3): number {
+  centerTargetRotationScratch.setFromRotationMatrix(centerLookMatrixScratch.lookAt(centerOrigin, direction, space.camera.up));
+  const angle = shipRotation.angleTo(centerTargetRotationScratch);
+  return Math.max(
+    JUMP_TURN_DURATION_MS,
+    1000 * 1.875 * angle / SHIP_TURN_SPEED,
+    1000 * Math.sqrt(5.774 * angle / SHIP_TURN_ACCELERATION),
+  );
+}
+
+function advanceShipRotation(
+  delta: number, input: THREE.Vector3, braking: boolean, torque: THREE.Vector3,
+): void {
+  if (delta <= 0) return;
+  previousAngularVelocityScratch.copy(shipAngularVelocity);
+  if (braking) {
+    const speed = shipAngularVelocity.length();
+    brakeStrength = Math.min(brakeStrength + SHIP_BRAKE_RAMP * delta, 1);
+    const reduction = Math.min(
+      speed * (1 - Math.exp(-SHIP_BRAKE_RESPONSE * delta)),
+      SHIP_TURN_ACCELERATION * brakeStrength * delta,
+    );
+    if (speed - reduction <= SHIP_BRAKE_STOP_SPEED) {
+      shipAngularVelocity.set(0, 0, 0);
+      brakeStrength = 0;
+    }
+    else shipAngularVelocity.multiplyScalar(1 - reduction / speed);
+  } else {
+    brakeStrength = 0;
+    shipAngularVelocity.addScaledVector(input, SHIP_TURN_ACCELERATION * delta).clampLength(0, SHIP_TURN_SPEED);
+  }
+  torque.subVectors(shipAngularVelocity, previousAngularVelocityScratch)
+    .divideScalar(SHIP_TURN_ACCELERATION * delta).clampLength(0, 1);
+  turnAxisScratch.addVectors(previousAngularVelocityScratch, shipAngularVelocity).multiplyScalar(0.5);
+  const speed = turnAxisScratch.length();
+  if (speed > 0) {
+    shipTurnScratch.setFromAxisAngle(turnAxisScratch.multiplyScalar(1 / speed), speed * delta);
+    shipRotation.multiply(shipTurnScratch).normalize();
+  }
+}
+
+function updateAngularVelocityFromRotation(delta: number): void {
+  if (delta <= 0) return;
+  shipTurnScratch.copy(previousShipRotationScratch).invert().multiply(shipRotation).normalize();
+  if (shipTurnScratch.w < 0) {
+    shipTurnScratch.set(-shipTurnScratch.x, -shipTurnScratch.y, -shipTurnScratch.z, -shipTurnScratch.w);
+  }
+  const axisLength = Math.hypot(shipTurnScratch.x, shipTurnScratch.y, shipTurnScratch.z);
+  if (axisLength < 1e-10) {
+    shipAngularVelocity.set(0, 0, 0);
+    return;
+  }
+  const angle = 2 * Math.atan2(axisLength, shipTurnScratch.w);
+  shipAngularVelocity.set(shipTurnScratch.x, shipTurnScratch.y, shipTurnScratch.z)
+    .multiplyScalar(angle / (axisLength * delta));
 }
 
 function getViewTransitionProgress(transition: ViewTransition, now: number): number {

@@ -11,12 +11,14 @@ type FlightControlCallbacks = {
 
 export type FlightControls = {
   rotationInput: THREE.Vector3;
+  rotationBrake: boolean;
   viewRotation: THREE.Quaternion;
   viewOffset: THREE.Vector3;
   getInput: (shipRotation: THREE.Quaternion) => FlightInput;
   update: (delta: number, now: number) => void;
   setExternal: (external: boolean, now: number) => void;
   setWorldViewRotation: (world: THREE.Quaternion, shipRotation: THREE.Quaternion) => void;
+  cancelRotationBrake: () => void;
   dispose: () => void;
 };
 
@@ -24,6 +26,7 @@ const CHASE_OFFSET = new THREE.Vector3(0, 30, 88);
 const VIEW_RESET_MS = 1_000;
 const MIN_FOV = 20;
 const MAX_FOV = 90;
+const MAX_EXTERNAL_FOV = THREE.MathUtils.radToDeg(2 * Math.atan(4 * Math.tan(THREE.MathUtils.degToRad(MAX_FOV / 2))));
 
 export function createFlightControls(
   camera: THREE.PerspectiveCamera,
@@ -56,9 +59,10 @@ export function createFlightControls(
   let lastMouseY = 0;
   let zoomIn = false;
   let zoomOut = false;
+  let rotationBrake = false;
 
-  const setFov = (fov: number): void => {
-    const next = THREE.MathUtils.clamp(fov, MIN_FOV, MAX_FOV);
+  const setFov = (fov: number, maxFov = external ? MAX_EXTERNAL_FOV : MAX_FOV): void => {
+    const next = THREE.MathUtils.clamp(fov, MIN_FOV, maxFov);
     if (camera.fov === next) return;
     camera.fov = next;
     camera.updateProjectionMatrix();
@@ -68,7 +72,7 @@ export function createFlightControls(
     startRotation.copy(viewRotation);
     startOffset.copy(viewOffset);
     startFov = camera.fov;
-    targetFov = resetZoom ? defaultFov : startFov;
+    targetFov = resetZoom ? defaultFov : Math.min(startFov, external ? MAX_EXTERNAL_FOV : MAX_FOV);
     if (external) targetRotation.setFromRotationMatrix(lookMatrix.lookAt(CHASE_OFFSET, origin, up));
     else targetRotation.identity();
     resetStartedAt = now;
@@ -121,19 +125,21 @@ export function createFlightControls(
   const onKeyDown = (event: KeyboardEvent): void => {
     const target = event.target;
     if (target instanceof HTMLElement && (target.isContentEditable || target.closest('input, textarea, select, [role="combobox"], [role="listbox"]'))) return;
-    if (event.code === 'Enter' && target instanceof HTMLElement && target.closest('button, a')) return;
+    if ((event.code === 'Enter' || event.code === 'Space') && target instanceof HTMLElement && target.closest('button, a')) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
-    if (event.code.startsWith('Arrow')) event.preventDefault();
+    if (event.code.startsWith('Arrow') || event.code === 'Space') event.preventDefault();
     if (event.code === 'Enter' && !event.repeat) {
       event.preventDefault();
       resetView(performance.now(), true);
       return;
     }
-    if (!event.repeat && ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyE', 'KeyX', 'KeyB', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
+    if (event.code === 'Space' && !event.repeat) rotationBrake = true;
+    if (event.code.startsWith('Arrow') && !event.repeat) rotationBrake = false;
+    if (!event.repeat && ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'KeyE', 'KeyX', 'KeyB', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code)) {
       callbacks.onThrustKeyDown();
     }
-    if (event.key.toLowerCase() === 'z') zoomIn = true;
-    if (event.key.toLowerCase() === 'q') zoomOut = true;
+    if (event.key.toLowerCase() === 'u') zoomIn = true;
+    if (event.key.toLowerCase() === 'z') zoomOut = true;
     keys.add(event.code);
     if (event.code === 'Escape') {
       keys.clear();
@@ -143,8 +149,8 @@ export function createFlightControls(
   };
   const onKeyUp = (event: KeyboardEvent): void => {
     keys.delete(event.code);
-    if (event.key.toLowerCase() === 'z') zoomIn = false;
-    if (event.key.toLowerCase() === 'q') zoomOut = false;
+    if (event.key.toLowerCase() === 'u') zoomIn = false;
+    if (event.key.toLowerCase() === 'z') zoomOut = false;
   };
   const onBlur = (): void => {
     keys.clear();
@@ -165,6 +171,7 @@ export function createFlightControls(
 
   return {
     rotationInput,
+    get rotationBrake() { return rotationBrake; },
     viewRotation,
     viewOffset,
     getInput: (shipRotation) => {
@@ -181,6 +188,7 @@ export function createFlightControls(
         shift ? 0 : horizontal,
         shift ? horizontal : 0,
       ).clampLength(0, 1);
+      if (rotationBrake) rotationInput.set(0, 0, 0);
       input.boost = shift;
       input.brake = keys.has('KeyB');
       return input;
@@ -195,7 +203,7 @@ export function createFlightControls(
       const eased = smootherStep(progress);
       viewRotation.copy(startRotation).slerp(targetRotation, eased);
       viewOffset.copy(startOffset).lerp(CHASE_OFFSET, eased);
-      setFov(THREE.MathUtils.lerp(startFov, targetFov, eased));
+      setFov(THREE.MathUtils.lerp(startFov, targetFov, eased), MAX_EXTERNAL_FOV);
       if (progress === 1) resetStartedAt = null;
     },
     setExternal: (value, now) => {
@@ -206,6 +214,7 @@ export function createFlightControls(
       resetStartedAt = null;
       viewRotation.copy(inverseShipRotation.copy(shipRotation).invert()).multiply(world);
     },
+    cancelRotationBrake: () => { rotationBrake = false; },
     dispose: () => {
       canvas.removeEventListener('click', onCanvasClick);
       canvas.removeEventListener('pointerdown', onPointerDown);

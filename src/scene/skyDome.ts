@@ -24,7 +24,7 @@ type GalacticPoint = { longitude: number; latitude: number };
 export const SKY_LAYER = 1;
 // Depth range of the sky pass; it brackets the star shell and the glow sphere with a wide margin,
 // so no sky triangle ends up on the clipping plane.
-export const SKY_NEAR = 1_000;
+export const SKY_NEAR = 100;
 export const SKY_FAR = 20_000;
 
 const SKY_ROTATION_SPEED = 0.00015;
