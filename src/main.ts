@@ -29,6 +29,7 @@ import {
 } from './simulation/physics';
 import type { Dashboard } from './ui/dashboard';
 import { createDashboard } from './ui/dashboard';
+import { createVelocityVectors } from './ui/velocityVectors';
 import { JUMP_TURN_DURATION_MS, KM_PER_UNIT, TRACK_DURATION_MS } from './simulation/constants';
 import type { JumpDestination } from './simulation/physics';
 import { createMotionMeter } from './simulation/motionMeter';
@@ -40,7 +41,14 @@ type JumpTransition = {
   startPosition: THREE.Vector3;
   previousPosition: THREE.Vector3;
   startRotation: THREE.Quaternion;
+  startShipRotation: THREE.Quaternion;
   destination: JumpDestination;
+};
+
+type JumpPreparation = {
+  destination: JumpDestination;
+  durationMs: number;
+  targetName: string | undefined;
 };
 
 type ViewTransition = {
@@ -78,6 +86,7 @@ const sounds = createSounds();
 const space = createSpaceScene(canvas);
 const cockpitView = createCockpitView(space.camera.aspect);
 const starship = createStarship(space.renderer.capabilities.getMaxAnisotropy());
+const velocityVectors = createVelocityVectors(document.querySelector<HTMLElement>('#velocity-vectors')!);
 space.scene.add(starship.root);
 const earthMaterial = space.bodyMeshes.get('earth')!.material;
 const nightLightLevels = [0, 0.3, 0.7] as const;
@@ -92,6 +101,7 @@ syncBodyMeshes(space, simulation.bodyPositions);
 let selectedTargetId: string | null = null;
 let orbitVisible = false;
 let jumpTransition: JumpTransition | null = null;
+let jumpPreparation: JumpPreparation | null = null;
 let centerTransition: CenterTransition | null = null;
 let trackTransition: { startedAt: number; targetId: string; progress: number } | null = null;
 let externalView = false;
@@ -124,7 +134,7 @@ dashboard = createDashboard({
     dashboard.setOrbitVisible(orbitVisible, targetId);
   },
   onTrack: (targetId) => {
-    if (jumpTransition) return;
+    if (jumpTransition || jumpPreparation) return;
     const velocity = getTargetVelocity(simulation, targetId);
     if (!velocity) {
       console.error(`Nem található a követendő célpont: ${targetId}`);
@@ -133,7 +143,7 @@ dashboard = createDashboard({
     trackTransition = { startedAt: performance.now(), targetId, progress: 0 };
   },
   onCenter: (targetId) => {
-    if (jumpTransition) return;
+    if (jumpTransition || jumpPreparation) return;
     const target = getTargetTelemetry(simulation, targetId);
     if (!target || target.direction.lengthSq() < 1e-12) {
       console.error(`Nem lehet a célpont felé fordulni: ${targetId}`);
@@ -156,6 +166,7 @@ dashboard = createDashboard({
     dashboard.setOrbitVisible(orbitVisible, selectedTargetId);
   },
   onViewToggle: () => {
+    if (jumpPreparation) return;
     const now = performance.now();
     if (viewTransition) externalViewProgress = getViewTransitionProgress(viewTransition, now);
     externalView = !externalView;
@@ -172,28 +183,25 @@ dashboard = createDashboard({
     earthMaterial.emissiveIntensity = nightLightLevels[nightLightLevel];
   },
   onSkyGlowToggle: () => toggleSkyGlow(space.sky),
+  onVelocityVectorsToggle: () => velocityVectors.toggle(),
   onJump: (targetId, fast) => {
-    if (jumpTransition) return;
+    if (jumpTransition || jumpPreparation) return;
     const destination = getJumpDestination(simulation, targetId);
     if (!destination) return;
     if (targetId === ISS.id) preloadStationModel(space);
     centerTransition = null;
     trackTransition = null;
+    shipAngularVelocity.set(0, 0, 0);
+    controls.cancelRotationBrake();
+    brakeStrength = 0;
     const now = performance.now();
     const durationMs = getJumpDurationMs(destination.distanceKm) / (fast ? 3 : 1);
     sounds.setEngine(false, false);
-    sounds.startJump(now, durationMs);
-    jumpTransition = {
-      startedAt: now,
-      durationMs,
-      previousFrameAt: now,
-      startPosition: simulation.shipPosition.clone(),
-      previousPosition: simulation.shipPosition.clone(),
-      startRotation: space.camera.quaternion.clone(),
-      destination,
-    };
+    sounds.unlock();
+    jumpPreparation = { destination, durationMs, targetName: getTargetTelemetry(simulation, targetId)?.name };
+    controls.resetView(now, true);
     simulation.thrusting = false;
-    dashboard.setJumping(true, getTargetTelemetry(simulation, targetId)?.name, durationMs);
+    dashboard.setJumping(true, jumpPreparation.targetName, durationMs, true);
   },
 });
 
@@ -210,6 +218,8 @@ const targetReading = { id: '', name: '', distanceKm: 0, direction: new THREE.Ve
 const thrustScratch = new THREE.Vector3();
 const trackVelocityScratch = new THREE.Vector3();
 const trackThrustScratch = new THREE.Vector3();
+const targetVelocityScratch = new THREE.Vector3();
+const relativeVelocityScratch = new THREE.Vector3();
 const inverseShipRotationScratch = new THREE.Quaternion();
 const shipTurnScratch = new THREE.Quaternion();
 const previousShipRotationScratch = new THREE.Quaternion();
@@ -232,12 +242,29 @@ function animate(now: number): void {
   const delta = Math.min(realDelta, 0.05);
   lastFrame = now;
 
-  const activeJump = jumpTransition;
   let centerViewTransition: CenterTransition | null = null;
   controls.update(delta, now);
+  if (jumpPreparation && !controls.isViewResetting && !viewTransition) {
+    const { destination, durationMs, targetName } = jumpPreparation;
+    jumpPreparation = null;
+    controls.unlockViewInput();
+    sounds.startJump(now, durationMs);
+    jumpTransition = {
+      startedAt: now,
+      durationMs,
+      previousFrameAt: now,
+      startPosition: simulation.shipPosition.clone(),
+      previousPosition: simulation.shipPosition.clone(),
+      startRotation: shipRotation.clone().multiply(controls.viewRotation),
+      startShipRotation: shipRotation.clone(),
+      destination,
+    };
+    dashboard.setJumping(true, targetName, durationMs);
+  }
+  const activeJump = jumpTransition;
   const input = controls.getInput(shipRotation);
   const rotation = rotationScratch.set(0, 0, 0);
-  if (!activeJump && !simulation.paused) {
+  if (!activeJump && !jumpPreparation && !simulation.paused) {
     if (centerTransition && (controls.rotationInput.lengthSq() > 0 || controls.rotationBrake)) centerTransition = null;
     if (!centerTransition || centerTransition.braking) {
       advanceShipRotation(delta, controls.rotationInput, controls.rotationBrake || !!centerTransition, rotation);
@@ -246,7 +273,7 @@ function animate(now: number): void {
     controls.getInput(shipRotation);
   }
   const thrust = thrustScratch.set(0, 0, 0);
-  if (!activeJump && !simulation.paused) {
+  if (!activeJump && !jumpPreparation && !simulation.paused) {
     thrust.copy(input.thrustDirection).multiplyScalar(0.018 * (input.boost ? 4 : 1));
     const speed = simulation.shipVelocity.length();
     if (input.brake && speed > 0) {
@@ -254,7 +281,7 @@ function animate(now: number): void {
     }
   }
   if (activeJump) advanceJumpTransition(activeJump, now);
-  else advanceSimulation(simulation, delta, input);
+  else if (!jumpPreparation) advanceSimulation(simulation, delta, input);
 
   trackThrustScratch.set(0, 0, 0);
   if (!activeJump && trackTransition) {
@@ -313,6 +340,14 @@ function animate(now: number): void {
       }
     }
   }
+  if (activeJump) {
+    const direction = jumpLookTargetScratch.subVectors(activeJump.destination.targetPosition, simulation.shipPosition);
+    if (direction.lengthSq() > 1e-12) {
+      jumpTargetRotationScratch.setFromRotationMatrix(centerLookMatrixScratch.lookAt(centerOrigin, direction, space.camera.up));
+      const progress = Math.min((now - activeJump.startedAt) / Math.min(JUMP_TURN_DURATION_MS, activeJump.durationMs), 1);
+      shipRotation.copy(activeJump.startShipRotation).slerp(jumpTargetRotationScratch, smootherStep(progress));
+    }
+  }
   space.camera.quaternion.copy(shipRotation).multiply(controls.viewRotation);
   if (viewTransition) {
     externalViewProgress = getViewTransitionProgress(viewTransition, now);
@@ -324,7 +359,7 @@ function animate(now: number): void {
   updateStarshipPose(starship, space.camera, shipRotation, controls.viewOffset, externalViewProgress);
   if (activeJump) {
     space.camera.lookAt(jumpLookTargetScratch.copy(activeJump.destination.targetPosition).divideScalar(KM_PER_UNIT));
-    const turnProgress = Math.min((now - activeJump.startedAt) / JUMP_TURN_DURATION_MS, 1);
+    const turnProgress = Math.min((now - activeJump.startedAt) / Math.min(JUMP_TURN_DURATION_MS, activeJump.durationMs), 1);
     const easedTurn = smootherStep(turnProgress);
     const targetRotation = jumpTargetRotationScratch.copy(space.camera.quaternion);
     space.camera.quaternion.copy(activeJump.startRotation).slerp(targetRotation, easedTurn);
@@ -356,10 +391,18 @@ function animate(now: number): void {
   syncMoonOrbit(space, simulation.bodyPositions, simulation.elapsedSeconds);
   updateSunTexture(space);
   dashboard.updateBodyLabels(space);
-  dashboard.updateTargetGuide(
-    getTargetTelemetry(simulation, selectedTargetId, targetReading),
-    space.camera,
-  );
+  const target = getTargetTelemetry(simulation, selectedTargetId, targetReading);
+  if (velocityVectors.visible) {
+    const targetVelocity = target && getTargetVelocity(simulation, target.id, targetVelocityScratch);
+    velocityVectors.update(
+      simulation.shipPosition,
+      space.camera,
+      externalViewProgress >= EXTERNAL_VIEW_THRESHOLD,
+      targetVelocity ? relativeVelocityScratch.subVectors(simulation.shipVelocity, targetVelocity) : null,
+      target?.name ?? null,
+    );
+  }
+  dashboard.updateTargetGuide(target, space.camera);
   space.sun.rotation.y += delta * 0.025;
   updateSkyDome(space.sky, space.camera.position, delta);
   renderSpaceScene(space);

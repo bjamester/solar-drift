@@ -241,6 +241,31 @@ kbd { display: inline-grid; min-width: 17px; height: 17px; padding: 0 4px; place
 
 .viewfinder { position: absolute; z-index: 1; inset: 104px 360px 74px 30px; pointer-events: none; opacity: .46; }
 .body-labels { position: absolute; z-index: 1; inset: 0; overflow: hidden; contain: layout paint style; pointer-events: none; }
+.velocity-vectors { position: absolute; z-index: 1; inset: 0; overflow: hidden; pointer-events: none; }
+.velocity-vectors[hidden], .velocity-vector[hidden], .velocity-vector-shaft[hidden], .velocity-vector-symbol[hidden], .velocity-vector-label[hidden] { display: none; }
+.velocity-vector { position: absolute; left: 0; top: 0; color: #a9c7ff; }
+.velocity-vector--ship { color: #6ae3d1; }
+.velocity-vector-shaft {
+  position: absolute; left: 0; top: 0; height: 2px; transform-origin: left center;
+  background: currentColor; box-shadow: 0 0 8px currentColor;
+}
+.velocity-vector-shaft::after {
+  position: absolute; right: -1px; top: -4px; content: '';
+  border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-left: 9px solid currentColor;
+}
+.velocity-vector-symbol {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -50%);
+  font: 16px var(--mono); text-shadow: 0 0 8px currentColor;
+}
+.velocity-vector-label {
+  position: absolute; left: 0; top: 10px; display: flex; flex-direction: column; justify-content: center;
+  width: max-content; min-height: 44px; padding: 4px 6px; border: 1px solid rgba(133, 158, 211, .25);
+  border-radius: 4px; background: rgba(5, 12, 24, .82); color: #e8f4fa;
+  font: 10px/13px var(--mono); overflow-wrap: anywhere; text-shadow: 0 1px 3px #050812;
+}
+.velocity-vector-label small { display: block; margin-top: 3px; color: #87bcb9; font: 9px var(--mono); }
+.velocity-vector-label small[hidden] { display: none; }
+.velocity-vector-label--above { top: -10px; transform: translateY(-100%); }
 .body-label {
   position: absolute; top: 0; left: 0; margin: 8px 0 0 8px; color: #e8f4fa; font: 11px var(--mono);
   white-space: nowrap; text-shadow: 0 1px 4px #050812, 0 0 6px #050812;

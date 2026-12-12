@@ -14,8 +14,11 @@ export type FlightControls = {
   rotationBrake: boolean;
   viewRotation: THREE.Quaternion;
   viewOffset: THREE.Vector3;
+  readonly isViewResetting: boolean;
   getInput: (shipRotation: THREE.Quaternion) => FlightInput;
   update: (delta: number, now: number) => void;
+  resetView: (now: number, lockInput: boolean) => void;
+  unlockViewInput: () => void;
   setExternal: (external: boolean, now: number) => void;
   setWorldViewRotation: (world: THREE.Quaternion, shipRotation: THREE.Quaternion) => void;
   cancelRotationBrake: () => void;
@@ -51,6 +54,7 @@ export function createFlightControls(
   const defaultFov = camera.fov;
   let external = false;
   let resetStartedAt: number | null = null;
+  let viewInputLocked = false;
   let startFov = defaultFov;
   let targetFov = defaultFov;
   let pointerLocked = false;
@@ -83,7 +87,7 @@ export function createFlightControls(
     if (!pointerLocked) canvas.requestPointerLock().catch(callbacks.onPointerLockUnavailable);
   };
   const onPointerDown = (event: PointerEvent): void => {
-    if (pointerLocked) return;
+    if (pointerLocked || viewInputLocked) return;
     dragging = true;
     lastMouseX = event.clientX;
     lastMouseY = event.clientY;
@@ -94,6 +98,7 @@ export function createFlightControls(
     callbacks.onPointerLockChange(pointerLocked);
   };
   const onMouseMove = (event: MouseEvent): void => {
+    if (viewInputLocked) return;
     if (!pointerLocked && !dragging) return;
     const movementX = pointerLocked ? event.movementX : event.clientX - lastMouseX;
     const movementY = pointerLocked ? event.movementY : event.clientY - lastMouseY;
@@ -119,6 +124,7 @@ export function createFlightControls(
   };
   const onWheel = (event: WheelEvent): void => {
     event.preventDefault();
+    if (viewInputLocked) return;
     resetStartedAt = null;
     setFov(camera.fov + event.deltaY * (event.deltaMode === WheelEvent.DOM_DELTA_LINE ? 0.8 : 0.05));
   };
@@ -128,6 +134,7 @@ export function createFlightControls(
     if ((event.code === 'Enter' || event.code === 'Space') && target instanceof HTMLElement && target.closest('button, a')) return;
     if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (event.code.startsWith('Arrow') || event.code === 'Space') event.preventDefault();
+    if (viewInputLocked) return;
     if (event.code === 'Enter' && !event.repeat) {
       event.preventDefault();
       resetView(performance.now(), true);
@@ -172,6 +179,7 @@ export function createFlightControls(
   return {
     rotationInput,
     get rotationBrake() { return rotationBrake; },
+    get isViewResetting() { return resetStartedAt !== null; },
     viewRotation,
     viewOffset,
     getInput: (shipRotation) => {
@@ -206,6 +214,17 @@ export function createFlightControls(
       setFov(THREE.MathUtils.lerp(startFov, targetFov, eased), MAX_EXTERNAL_FOV);
       if (progress === 1) resetStartedAt = null;
     },
+    resetView: (now, lockInput) => {
+      viewInputLocked = lockInput;
+      if (lockInput) {
+        keys.clear();
+        zoomIn = false;
+        zoomOut = false;
+        dragging = false;
+      }
+      resetView(now, true);
+    },
+    unlockViewInput: () => { viewInputLocked = false; },
     setExternal: (value, now) => {
       external = value;
       resetView(now, false);

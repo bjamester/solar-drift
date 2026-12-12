@@ -151,10 +151,12 @@ export function getTargetTelemetry(
   return result;
 }
 
-export function getTargetVelocity(state: SimulationState, targetId: string): THREE.Vector3 | null {
-  if (targetId === 'sun') return new THREE.Vector3();
+export function getTargetVelocity(
+  state: SimulationState, targetId: string, result = new THREE.Vector3(),
+): THREE.Vector3 | null {
+  if (targetId === 'sun') return result.set(0, 0, 0);
   const body = ALL_BODIES.find((item) => item.id === targetId);
-  return body ? getOrbitalVelocity(body, state.elapsedSeconds) : null;
+  return body ? getOrbitalVelocity(body, state.elapsedSeconds, result) : null;
 }
 
 export function getJumpDestination(state: SimulationState, targetId: string): JumpDestination | null {
@@ -275,7 +277,7 @@ function setOrbitPosition(target: THREE.Vector3, body: CelestialBody, time: numb
   target.set(Math.cos(angle) * distance, 0, Math.sin(angle) * distance);
 }
 
-function getOrbitalVelocity(body: CelestialBody, time: number): THREE.Vector3 {
+function getOrbitalVelocity(body: CelestialBody, time: number, target = new THREE.Vector3()): THREE.Vector3 {
   if (body.parentId) {
     const parent = ALL_BODIES.find((item) => item.id === body.parentId);
     if (!parent) throw new Error(`Nem található a keringési középpont: ${body.parentId}`);
@@ -286,17 +288,23 @@ function getOrbitalVelocity(body: CelestialBody, time: number): THREE.Vector3 {
     const angle = body.phase + angularSpeed * time;
     const verticalAmplitude = body.verticalAmplitudeKm ?? 0;
     const verticalFrequency = body.verticalFrequency ?? 1;
-    return getOrbitalVelocity(parent, time).add(applyOrbitInclination(new THREE.Vector3(
-      -Math.sin(angle) * angularSpeed * body.orbitRadiusKm,
-      Math.cos(angle * verticalFrequency) * angularSpeed * verticalFrequency * verticalAmplitude,
-      Math.cos(angle) * angularSpeed * body.orbitRadiusKm,
-    ), body));
+    const x = -Math.sin(angle) * angularSpeed * body.orbitRadiusKm;
+    const y = Math.cos(angle * verticalFrequency) * angularSpeed * verticalFrequency * verticalAmplitude;
+    const z = Math.cos(angle) * angularSpeed * body.orbitRadiusKm;
+    const inclination = body.orbitInclinationRad ?? 0;
+    const cos = Math.cos(inclination);
+    const sin = Math.sin(inclination);
+    getOrbitalVelocity(parent, time, target);
+    target.x += x;
+    target.y += y * cos - z * sin;
+    target.z += y * sin + z * cos;
+    return target;
   }
 
   const angularSpeed = (Math.PI * 2) / (body.periodDays * 86_400);
   const angle = body.phase + angularSpeed * time;
   const speed = angularSpeed * body.orbitAU * AU_KM;
-  return new THREE.Vector3(-Math.sin(angle) * speed, 0, Math.cos(angle) * speed);
+  return target.set(-Math.sin(angle) * speed, 0, Math.cos(angle) * speed);
 }
 
 function calculateGravity(

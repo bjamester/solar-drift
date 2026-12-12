@@ -13,6 +13,7 @@ type DashboardCallbacks = {
   onViewToggle: () => void;
   onNightLightsCycle: () => void;
   onSkyGlowToggle: () => void;
+  onVelocityVectorsToggle: () => void;
   onTargetChange: (targetId: string | null) => void;
   onJump: (targetId: string, fast: boolean) => void;
   onTrack: (targetId: string) => void;
@@ -31,7 +32,7 @@ export type Dashboard = {
   setPointerLocked: (locked: boolean) => void;
   setExternalView: (external: boolean) => void;
   setSoundEnabled: (enabled: boolean) => void;
-  setJumping: (jumping: boolean, targetName?: string, durationMs?: number) => void;
+  setJumping: (jumping: boolean, targetName?: string, durationMs?: number, preparing?: boolean) => void;
   setOrbitVisible: (visible: boolean, targetId: string | null) => void;
   updateJumpProgress: (progress: number) => void;
   showDragFallback: () => void;
@@ -123,6 +124,7 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
   let paused = false;
   let pointerLocked = false;
   let jumping = false;
+  let jumpPreparing = false;
   let timeScaleIndex = 0;
   let selectedTargetId: string | null = null;
   let activeTargetIndex = 0;
@@ -140,7 +142,7 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
 
   const setFlightState = (): void => {
     flightState.textContent = jumping
-      ? 'UGRÁS AKTÍV'
+      ? jumpPreparing ? 'UGRÁS ELŐKÉSZÍTÉSE' : 'UGRÁS AKTÍV'
       : paused
         ? 'SZÜNETELTETVE'
       : pointerLocked
@@ -322,13 +324,15 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
       callbacks.onNightLightsCycle();
     }
     if (
-      event.code === 'KeyM' && !event.repeat && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey
+      (event.code === 'KeyM' || event.code === 'KeyK') && !event.repeat
+      && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey
       && !(event.target instanceof HTMLInputElement && event.target.type !== 'range')
       && !(event.target instanceof HTMLTextAreaElement)
       && !(event.target instanceof HTMLElement && event.target.isContentEditable)
     ) {
       event.preventDefault();
-      callbacks.onSkyGlowToggle();
+      if (event.code === 'KeyM') callbacks.onVelocityVectorsToggle();
+      else callbacks.onSkyGlowToggle();
     }
     if (
       !jumping && !event.ctrlKey && !event.altKey && !event.metaKey && !event.shiftKey
@@ -630,8 +634,10 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
         ? 'A Napnak nincs megjeleníthető pályája.'
         : 'A célpont pályája látható · O';
     },
-    setJumping: (value, targetName, durationMs) => {
+    setJumping: (value, targetName, durationMs, preparing = false) => {
       jumping = value;
+      jumpPreparing = value && preparing;
+      viewToggle.disabled = jumpPreparing;
       if (jumping) setTargetOptionsOpen(false);
       jumpOverlay.classList.toggle('hidden', !jumping);
       targetSelect.disabled = jumping;
@@ -646,8 +652,9 @@ export function createDashboard(callbacks: DashboardCallbacks): Dashboard {
         jumpTargetName.textContent = targetName ?? '';
         jumpProgress.style.width = '0%';
         jumpProgressLabel.textContent = '0%';
-        jumpDurationLabel.textContent =
-          `ÉRKEZÉS ${(durationMs ? durationMs / 1000 : 5).toFixed(1)} MÁSODPERC ALATT · A SZIMULÁCIÓ SZÜNETEL`;
+        jumpDurationLabel.textContent = preparing
+          ? 'NÉZET VISSZAÁLLÍTÁSA · A SZIMULÁCIÓ SZÜNETEL'
+          : `ÉRKEZÉS ${(durationMs ? durationMs / 1000 : 5).toFixed(1)} MÁSODPERC ALATT · A SZIMULÁCIÓ SZÜNETEL`;
       }
       setFlightState();
     },

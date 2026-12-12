@@ -101,6 +101,7 @@
         </div>
 
         <div class="body-labels" id="body-labels" aria-hidden="true"></div>
+        <div class="velocity-vectors" id="velocity-vectors" aria-label="Célponthoz viszonyított mozgásvektor" hidden></div>
 
         <div class="jump-overlay hidden" id="jump-overlay" aria-live="polite">
           <div class="jump-card">
@@ -295,12 +296,14 @@
             <div class="key-row"><span>Egérkurzor visszaengedése</span><span><kbd>ESC</kbd></span></div>
             <div class="key-row"><span>Külső / belső nézet váltása (2 mp)</span><span><kbd>V</kbd></span></div>
             <div class="key-row"><span>Föld városfényei: ki / közepes / teljes</span><span><kbd>N</kbd></span></div>
-            <div class="key-row"><span>Tejút fénylése és ködök: ki / be</span><span><kbd>M</kbd></span></div>
+            <div class="key-row"><span>Célponthoz viszonyított mozgásvektor: ki / be</span><span><kbd>M</kbd></span></div>
+            <div class="key-row"><span>Tejút fénylése és ködök: ki / be</span><span><kbd>K</kbd></span></div>
             <div class="key-row"><span>Szimuláció szünet / folytatás</span><span><kbd>P</kbd></span></div>
             <div class="key-row"><span>Idősebesség: 1× / 10× / 100× / 1000× / 5000×</span><span><kbd>1–5</kbd></span></div>
             <div class="key-row"><span>Súgó ki / be</span><span><kbd>?</kbd></span></div>
           </div>
-          <p class="help-note"><span>⌕</span> A célmezőben keress ki egy égitestet; a képernyőn megjelenő nyíl és távolságjelzés követi a kiválasztott célt. A Jump gomb a közelébe visz.</p>
+          <p class="help-note"><span>⌕</span> A célmezőben keress ki egy égitestet; a képernyőn megjelenő nyíl és távolságjelzés követi a kiválasztott célt. A Jump előbb visszaállítja a nézetet és a nagyítást, majd a cél felé fordítja a hajót és a közelébe visz.</p>
+          <p class="help-note"><span>↗</span> A mozgásvektor az űrhajó kiválasztott célponthoz viszonyított sebességét mutatja. Hossza az automatikus, legalább 10 m/s-os skálán arányos a sebességgel; 0,5 m/s alatt a nyíl és az adatai eltűnnek.</p>
           <p class="help-note"><span>♪</span> Az ugrás és a hajtómű hangja a felső Hang gombbal némítható.</p>
           <p class="help-note"><span>✦</span> A hajó a hajtómű kikapcsolása után is sodródik és tovább forog; a Space elindítja a forgás fokozatos fékezését, amelyet a nyilakkal megszakíthatsz. A bolygók gravitációja folyamatosan hat rá. Az időgyorsítás a bolygók keringését is felgyorsítja.</p>
           <p class="help-note"><span>◉</span> A bal alsó műszeren a türkiz pont a hajóhoz viszonyított vízszintes gyorsulást, a borostyán pont a fordulás sebességét mutatja. A szám a teljes gyorsulás, a fel- és lefelé irányuló összetevővel együtt.</p>

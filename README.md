@@ -50,20 +50,21 @@ Indításkor statikus betöltőképernyő látható az első képkocka elkészü
 - `Esc`: egérkurzor visszaengedése; `P`: szimuláció szüneteltetése.
 - `V` vagy a felső nézetváltó gomb: 2 másodperces, fokozatos váltás a belső pilótafülke és a hajót hátulról-felülről mutató külső Starship-nézet között.
 - `N`: a Föld éjszakai városfényeinek váltása kikapcsolt, közepes és teljes erősség között; induláskor teljes erősségűek.
-- `M`: a Tejút fénylésének és a ködöknek a ki- és bekapcsolása; a csillagok mindig láthatók maradnak.
+- `M`: az űrhajó kiválasztott célponthoz viszonyított mozgásvektorának ki- és bekapcsolása. A nyíl a sebességkülönbség képernyőre vetített irányát mutatja, hossza a kijelzett, automatikusan változó, legalább 10 m/s-os skálán arányos a teljes sebességkülönbséggel. 0,5 m/s alatt a nyíl és az infódoboz eltűnik. A sebesség m/s egységben jelenik meg: 10 m/s alatt fix egy tizedesjeggyel (pl. `0,5 m/s`), 10 m/s-tól tizedesek nélkül. Belső nézetben a nyíl a látómező alsó részéről indul. A pontosan a kamera felé vagy attól távolodó mozgást `⊙` / `⊗` jelöli. Célpont nélkül a kijelző célpontválasztást kér.
+- `K`: a Tejút fénylésének és a ködöknek a ki- és bekapcsolása; a csillagok mindig láthatók maradnak.
 - A felső Hang gombbal az ugrás és a hajtómű hangja némítható. A hangok az első vezérlési művelet után indulnak el a böngésző szabályai szerint.
 - `1` / `2` / `3` / `4` / `5`: idősebesség beállítása 1× / 10× / 100× / 1000× / 5000× értékre.
 - A súgó a `?` gombbal nyitható meg, az idősebesség pedig a panelen állítható.
 - A repülési adatok fejlécében lévő `››` gombbal a vezérlőpanel összecsukható; a `‹‹` gombbal újra megnyílik.
 - A látótérben a legfeljebb tíz legközelebbi égitest neve a helyén jelenik meg.
 - Kiválasztott égitest esetén a bal oldali `i` gombbal vagy az `I` billentyűvel nyitható meg és zárható be a forrásokat is tartalmazó ismertető.
-- A célmezőben a Nap, a bolygók, a Hold, a Jupiter négy Galilei-holdja és a Nemzetközi Űrállomás (ISS) választható ki a Naptól mért távolságuk szerinti listából; a holdak és az ISS behúzva, a saját bolygójuk alatt jelennek meg. A képernyőn iránymutató és távolság jelenik meg (1 km alatt méterben). A `J` (Jump) gomb 5–10 másodperces, a távolságtól függő animációval biztonságos közelségbe visz; `Shift` nyomva tartásával az ugrás háromszor gyorsabb. Az első 2 másodpercben a kamera a célra fordul.
+- A célmezőben a Nap, a bolygók, a Hold, a Jupiter négy Galilei-holdja és a Nemzetközi Űrállomás (ISS) választható ki a Naptól mért távolságuk szerinti listából; a holdak és az ISS behúzva, a saját bolygójuk alatt jelennek meg. A képernyőn iránymutató és távolság jelenik meg (1 km alatt méterben). A `J` (Jump) előbb az `Enter` billentyűvel megegyezően animálva visszaállítja a nézetet és a nagyítást, majd 5–10 másodperces, a távolságtól függő animációval biztonságos közelségbe visz; `Shift` nyomva tartásával az ugrás háromszor gyorsabb. A hajó és a kamera az ugrás kezdetétől legfeljebb 2 másodperc alatt a cél felé fordul.
 - `J`: ugrás a célponthoz; `Shift` + `J`: gyorsított ugrás. A `T` (Track) gomb vagy billentyű 2 másodperc alatt igazítja a sebességet a kiválasztott célpont aktuális sebességéhez; utána a további mozgást ismét a szimuláció határozza meg. Célváltás vagy ugrás megszakítja az igazítást.
 - `C` (Center): az űrhajó és a kamera fokozatosan a kiválasztott célpont felé fordul, a manőverező hajtóművek használatával; a szimuláció közben tovább működik. A hajó előbb lefékezi az esetleges forgását; a nyilak vagy a `Space` megszakítják az automatikus fordulást.
 - `L`: a kijelölt célpont melletti adatpanel elrejtése vagy megjelenítése; az irányjelző látható marad.
 - A bal alsó műszer türkiz pontja a hajóhoz viszonyított előre/hátra és oldalirányú gyorsulást, borostyán pontja a fordulási sebességet jelzi. A szám a teljes gyorsulás nagysága m/s²-ben, beleértve a függőleges összetevőt is; ugráskor a valós idő, egyébként a szimulációs idő szerinti változást mutatja.
 - `O`: a kiválasztott célpont pályájának zöld kiemelése ki- vagy bekapcsolható. A Napnak nincs megjeleníthető pályája; a Hold és a Galilei-holdak pályája a saját bolygójuk körül látható.
-- Az ugrás animációja alatt a szimulációs idő és a repülésvezérlés szünetel; a hang az utolsó 0,5 másodpercben fokozatosan elhalkul.
+- A nézet visszaállítása és az ugrás animációja alatt a szimulációs idő és a repülésvezérlés szünetel; az ugrás hangja az utolsó 0,5 másodpercben fokozatosan elhalkul.
 
 ## Fizikai modell
 
