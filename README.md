@@ -29,6 +29,8 @@ npm install
 npm run dev
 ```
 
+A megjelenő címen a bemutatóoldal fogad; az **Alkalmazás indítása** gombbal indítható a szimulátor. A pillanatképek között görgetéssel vagy a nyilakkal lehet lapozni; alattuk külön füleken található a részletes leírás és a billentyűkezelés. A szimulátor közvetlenül az `app.html` útvonalon is elérhető, a bal felső Solar Drift logó pedig visszavezet a kezdőlapra.
+
 Éles, statikus build készítése:
 
 ```sh
@@ -36,6 +38,7 @@ npm run build
 ```
 
 A feltölthető fájlok a `dist/` mappába kerülnek.
+GitHub Pageshez a repozitórium nevének megfelelő alapútvonallal készül a build: `npm run build -- --base=/solar-drift/`.
 
 Indításkor statikus betöltőképernyő látható az első képkocka elkészültéig.
 
